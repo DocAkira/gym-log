@@ -1843,9 +1843,23 @@ SCREENS.calendar = () => {
 
 /* =================== BODY MAP =================== */
 let bodyView = "front", bodySel = null, bodyMode = "week", bodyAnchor = new Date();
-let BW = [];   // body weight log: [{date, w (kg)}], saved on the phone with the rest of the data
-async function loadBW() { const m = await dbGet("meta", "bodyweight"); BW = m ? m.entries : []; }
-async function saveBW() { BW.sort((a, b) => a.date.localeCompare(b.date)); await dbPut("meta", {key: "bodyweight", entries: BW}); }
+let BW = [];   // body weight log: [{date, w (kg), t (when entered)}], saved on the phone with the rest of the data
+let BWGONE = {};   // deleted readings: {date: when deleted}, so a delete also reaches your other phones
+async function loadBW() { const m = await dbGet("meta", "bodyweight"); BW = m ? m.entries : []; BWGONE = (m && m.gone) || {}; }
+async function saveBW() {
+  BW.sort((a, b) => a.date.localeCompare(b.date));
+  await dbPut("meta", {key: "bodyweight", entries: BW, gone: BWGONE});
+}
+// two lists of readings → one: for each day the most recent action wins (a reading or its deletion)
+function mergeBW(aE, aG, bE, bG) {
+  const best = new Map();
+  const offer = (date, t, entry) => { const c = best.get(date); if (!c || t > c.t || (t === c.t && entry && !c.entry)) best.set(date, {t, entry}); };
+  [...(aE || []), ...(bE || [])].forEach(x => offer(x.date, x.t || 0, x));
+  [aG || {}, bG || {}].forEach(g => Object.entries(g).forEach(([d, t]) => offer(d, t, null)));
+  const entries = [], gone = {};
+  [...best.entries()].sort((x, y) => x[0].localeCompare(y[0])).forEach(([d, v]) => v.entry ? entries.push(v.entry) : (gone[d] = v.t));
+  return {entries, gone};
+}
 const bwOn = date => BW.find(x => x.date === date);
 function bodyWeightCard() {
   const last = BW[BW.length - 1], prev = BW[BW.length - 2];
@@ -1854,7 +1868,7 @@ function bodyWeightCard() {
   const save = async () => {
     const w = num(inp.value); if (!w || w < 20 || w > 400) { toast("Type your weight in kg"); return; }
     const d = ymd(new Date());
-    BW = BW.filter(x => x.date !== d); BW.push({date: d, w}); await saveBW(); toast(`Saved ${w} kg for today`); render();
+    BW = BW.filter(x => x.date !== d); BW.push({date: d, w, t: Date.now()}); delete BWGONE[d]; await saveBW(); toast(`Saved ${w} kg for today`); render();
   };
   inp.onkeydown = e => { if (e.key === "Enter") save(); };
   return h("div", {class: "card bwcard"},
@@ -1886,7 +1900,7 @@ function pastReadings() {
           h("small", {class: d > 0 ? "up" : d < 0 ? "down" : "muted"}, d === null ? "" : d === 0 ? "=" : `${d > 0 ? "+" : ""}${d}`),
           h("button", {class: "x", onclick: async () => {
             if (!(await ask(`Delete ${x.w} kg on ${fmtDate(x.date)}?`, "Delete"))) return;
-            BW = BW.filter(y => y !== x); await saveBW(); draw(); render();
+            BW = BW.filter(y => y !== x); BWGONE[x.date] = Date.now(); await saveBW(); draw(); render();
           }}, "✕"));
       })));
   };
@@ -2029,14 +2043,14 @@ async function importData(file) {
     }
     for (const t of data.templates) await dbPut("templates", t);
     for (const s of data.sessions) await dbPut("sessions", s);
-    if (Array.isArray(data.bodyweight)) { BW = data.bodyweight; await saveBW(); }
+    if (Array.isArray(data.bodyweight)) { BW = data.bodyweight; BWGONE = {}; await saveBW(); }
     await dbPut("meta", {key: "seeded", v: 1});
     await loadAll(); sheets.slice().forEach(s => s.close()); tab("home"); toast("Backup imported");
   } catch (err) { showMsg("Import failed", err.message); }
 }
 
 /* =================== START =================== */
-const APP_VERSION = 35;
+const APP_VERSION = 36;
 /* =================== CLOUD SYNC (Firebase: Google sign-in + Firestore) ===================
    Data stays on the phone first (works offline). When signed in, every change is also saved to
    Firestore under users/{your-uid}/... and pulled on other devices. Newest change wins per item. */
@@ -2107,7 +2121,7 @@ async function pushDoc(coll, id) {
   const local = await localOf(coll, id);
   const sentU = local ? (local._u || 0) : (tomb ? tomb.at : null);
   if (local) {
-    let data = coll === "meta" ? {entries: local.entries, _u: local._u || 0, _s: CLOUD.fs.serverTimestamp()} : await toCloud(coll, local);
+    let data = coll === "meta" ? {entries: local.entries, gone: local.gone || {}, _u: local._u || 0, _s: CLOUD.fs.serverTimestamp()} : await toCloud(coll, local);
     if (coll === "exercises" && JSON.stringify(data).length > 900000) data.image = null;   // Firestore 1 MB limit
     await CLOUD.fs.setDoc(fbPath(coll, id), data);
   } else if (tomb) await CLOUD.fs.setDoc(fbPath(coll, id), {deleted: true, _u: tomb.at, _s: CLOUD.fs.serverTimestamp()});
@@ -2131,7 +2145,13 @@ async function applyRemote(coll, id, d) {
   await clearDirty(coll + "/" + id);
   if (coll === "meta") {
     if (id !== "bodyweight" || d.deleted) return;
-    BW = d.entries || []; await rawPut("meta", {key: "bodyweight", entries: BW, _u: d._u}); return;
+    // merge instead of replace, so readings from two phones never wipe each other
+    const m = mergeBW(BW, BWGONE, d.entries, d.gone);
+    const same = JSON.stringify(m) === JSON.stringify(mergeBW(d.entries, d.gone, [], {}));
+    BW = m.entries; BWGONE = m.gone;
+    if (same) await rawPut("meta", {key: "bodyweight", entries: BW, gone: BWGONE, _u: d._u});
+    else await saveBW();   // we had readings the cloud didn't: upload the combined list
+    return;
   }
   if (d.deleted) {
     await rawDel(coll, id); await rawPut("meta", {key: "tomb:" + coll + ":" + id, at: d._u});
@@ -2161,7 +2181,8 @@ async function reconcile() {
     for (const id of ids) {
       const r = remote.get(id), l = await localOf(coll, id), t = tombs.find(x => x[0] === id);
       const lu = l ? (l._u || 0) : (t ? t[1] : -1), ru = r ? (r._u || 0) : -1;
-      if (ru > lu) { await applyRemote(coll, id, r); changed = true; }
+      if (coll === "meta" && r) { await applyRemote(coll, id, r); changed = true; }
+      else if (ru > lu) { await applyRemote(coll, id, r); changed = true; }
       else if (lu > ru && lu >= 0) await pushDoc(coll, id);
     }
   }
@@ -2189,7 +2210,7 @@ async function quickSync() {
       maxS = Math.max(maxS, toMs(r._s));
       const l = await localOf(coll, id), t = coll === "meta" ? null : await dbGet("meta", "tomb:" + coll + ":" + id);
       const lu = l ? (l._u || 0) : (t ? t.at : -1);
-      if ((r._u || 0) > lu) { await applyRemote(coll, id, r); changed = true; }
+      if (coll === "meta" || (r._u || 0) > lu) { await applyRemote(coll, id, r); changed = true; }
     }
   }
   for (const k of [...await dirtySet()]) { const i = k.indexOf("/"); await pushDoc(k.slice(0, i), k.slice(i + 1)); }
@@ -2207,7 +2228,7 @@ async function cloudListen() {
         const d = ch.doc.data(), l = await localOf(coll, ch.doc.id);
         maxS = Math.max(maxS, toMs(d._s));
         const lu = l ? (l._u || 0) : -1;
-        if ((d._u || 0) > lu) { await applyRemote(coll, ch.doc.id, d); changed = true; }
+        if (coll === "meta" || (d._u || 0) > lu) { await applyRemote(coll, ch.doc.id, d); changed = true; }
       }
       if (maxS) await bumpMark(maxS);
       if (changed) { CLOUD.last = Date.now(); cloudSetState("ok"); rerenderSoon(); }
@@ -2218,6 +2239,8 @@ const DONE_KEYS = () => ["seeded", "pack_upper_dec5", PACK2.key, "parts_v1", "no
 async function replaceLocalWithCloud() {
   for (const s of SYNCED) await dbClear(s);
   for (const m of await dbAll("meta")) if (String(m.key).startsWith("tomb:")) await rawDel("meta", m.key);
+  await rawDel("meta", "bodyweight"); BW = []; BWGONE = {};
+  DIRTY = new Set(); await saveDirty();
   await reconcile();
   for (const k of DONE_KEYS()) await rawPut("meta", {key: k, v: 1});   // don't re-add the built-in data on top
   await loadAll(); await loadBW();
