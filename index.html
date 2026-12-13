@@ -95,6 +95,16 @@ a{color:inherit}
 .top h1{font-size:21px;margin:0;font-weight:750;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top .sub{color:var(--muted);font-size:13px}
 .wrap{padding:14px 16px;max-width:760px;margin:0 auto}
+.orblock{position:relative;border:1.5px dashed color-mix(in srgb,var(--c,var(--acc)) 60%,var(--line));border-radius:18px;padding:10px 8px 2px;margin-bottom:12px;background:color-mix(in srgb,var(--c,var(--acc)) 6%,transparent)}
+.orhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 2px 10px}
+.orlbl{font-size:11px;font-weight:800;letter-spacing:.08em;color:color-mix(in srgb,var(--c,var(--acc)) 75%,#fff);margin-right:2px}
+.orchip{padding:7px 12px;border-radius:99px;background:var(--card2);border:1px solid var(--line);color:var(--muted);font-size:13px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orchip.on{background:color-mix(in srgb,var(--c,var(--acc)) 30%,var(--card2));border-color:color-mix(in srgb,var(--c,var(--acc)) 70%,var(--line));color:#fff}
+.orchip.dn::after{content:" ✓";color:var(--green)}
+.orword{font-size:11px;font-weight:900;color:var(--amber);padding:0 2px}
+.orblock .card{margin-bottom:10px}
+.erow.inor{border-left:3px solid var(--amber);padding-left:6px}
+.orbadge{display:inline-block;font-size:10px;font-weight:900;color:#1a1200;background:var(--amber);border-radius:6px;padding:1px 5px;margin-right:6px;vertical-align:1px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .sec{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:22px 0 10px;font-weight:650;display:flex;align-items:center;gap:8px}
 .btn.red{background:linear-gradient(135deg,#ef4444,#ff4d6d)}
@@ -551,14 +561,21 @@ const SYNCED = ["exercises", "templates", "sessions"];
 const dbPut = async (s, v) => {
   if (SYNCED.includes(s) || (s === "meta" && v.key === "bodyweight")) v._u = Date.now();
   const r = await rawPut(s, v);
-  if (SYNCED.includes(s)) cloudQueue(s, v.id); else if (s === "meta" && v.key === "bodyweight") cloudQueue("meta", "bodyweight");
+  if (SYNCED.includes(s)) { await markDirty(s + "/" + v.id); cloudQueue(s, v.id); }
+  else if (s === "meta" && v.key === "bodyweight") { await markDirty("meta/bodyweight"); cloudQueue("meta", "bodyweight"); }
   return r;
 };
 const dbDel = async (s, k) => {
   const r = await rawDel(s, k);
-  if (SYNCED.includes(s)) { await rawPut("meta", {key: "tomb:" + s + ":" + k, at: Date.now()}); cloudQueue(s, k); }
+  if (SYNCED.includes(s)) { await rawPut("meta", {key: "tomb:" + s + ":" + k, at: Date.now()}); await markDirty(s + "/" + k); cloudQueue(s, k); }
   return r;
 };
+// changes not yet confirmed in the cloud (survives closing the app); only these get uploaded at start
+let DIRTY = null;
+async function dirtySet() { if (!DIRTY) { const m = await dbGet("meta", "cloudDirty"); DIRTY = DIRTY || new Set(m ? m.ids : []); } return DIRTY; }
+const saveDirty = () => rawPut("meta", {key: "cloudDirty", ids: [...DIRTY]});
+async function markDirty(k) { const d = await dirtySet(); if (!d.has(k)) { d.add(k); await saveDirty(); } }
+async function clearDirty(k) { const d = await dirtySet(); if (d.delete(k)) await saveDirty(); }
 const dbClear = s => rq(db.transaction(s, "readwrite").objectStore(s).clear());
 
 const S = {ex: new Map(), templates: [], sessions: []};
@@ -917,16 +934,43 @@ function groupBy(items, keyFn) {
 // blocks: [{id, name, own:[item], subs:[{name, items:[item], add}], add}], opt: {subs:[...]} | null
 const SEC_COLORS = ["#7c5cff", "#22d3ee", "#ec4899", "#22c55e", "#f97316", "#3b82f6", "#eab308", "#14b8a6"];
 const secColor = i => SEC_COLORS[i % SEC_COLORS.length];
-function renderLayout(blocks, opt, color, card) {
+// OR blocks: items sharing an OR key are shown as ONE block with a switch (Cable | Dumbbell...)
+const ORSEL = new Map();
+function orUnits(items, keyOf) {
+  const out = [], seen = new Map();
+  items.forEach(it => { const k = keyOf ? keyOf(it) : null;
+    if (!k) { out.push({one: it}); return; }
+    if (seen.has(k)) { seen.get(k).items.push(it); return; }
+    const u = {or: k, items: [it]}; seen.set(k, u); out.push(u); });
+  return out.map(u => u.or && u.items.length < 2 ? {one: u.items[0]} : u);
+}
+function orBlock(u, isOpt, n, card, o) {
+  const body = h("div"), chips = h("div", {class: "orhead"}, h("span", {class: "orlbl"}, "PICK ONE"));
+  const def = Math.max(0, u.items.findIndex(it => o.isDone && o.isDone(it)));
+  const show = i => {
+    ORSEL.set(u.or, i);
+    chips.querySelectorAll(".orchip").forEach((c, j) => c.classList.toggle("on", i === j));
+    body.replaceChildren(card(u.items[i], isOpt, n));
+  };
+  u.items.forEach((it, i) => {
+    if (i) chips.append(h("span", {class: "orword"}, "OR"));
+    chips.append(h("button", {class: "orchip" + (o.isDone && o.isDone(it) ? " dn" : ""), onclick: () => show(i)}, o.nameOf(it)));
+  });
+  const blk = h("div", {class: "orblock", oninput: () => chips.querySelectorAll(".orchip").forEach((c, j) => c.classList.toggle("dn", !!(o.isDone && o.isDone(u.items[j]))))}, chips, body);
+  show(Math.min(ORSEL.has(u.or) ? ORSEL.get(u.or) : def, u.items.length - 1));
+  return blk;
+}
+function renderLayout(blocks, opt, color, card, o = {}) {
   let k = 0;
+  const list = (items, isOpt) => orUnits(items, o.orKey).map(u => u.one !== undefined ? card(u.one, isOpt, ++k) : orBlock(u, isOpt, ++k, card, o));
   const cnt = n => h("span", {class: "cnt"}, `${n} exercise${n === 1 ? "" : "s"}`);
   const sub = (sb, isOpt) => h("div", {class: "subsec"},
     h("div", {class: "subhead"}, sb.name, h("span", {class: "cnt"}, String(sb.items.length))),
-    sb.items.map(it => card(it, isOpt, ++k)),
+    list(sb.items, isOpt),
     sb.add ? h("button", {class: "addbtn", onclick: sb.add}, `+ Add to ${sb.name}`) : null);
   const out = blocks.map((b, bi) => h("div", {class: "secblock", id: b.id, style: `--c:${secColor(bi)}`},
     h("div", {class: "sechead"}, b.name, cnt(b.own.length + b.subs.reduce((n, x) => n + x.items.length, 0))),
-    b.own.map(it => card(it, false, ++k)),
+    list(b.own, false),
     b.subs.map(x => sub(x, false)),
     b.add ? h("button", {class: "addbtn", onclick: b.add}, `+ Add exercise to ${b.name}`) : null,
     !b.own.length && !b.subs.length && !b.add ? h("div", {class: "muted", style: "font-size:13px;margin:0 4px 6px"}, "Empty section") : null));
@@ -946,7 +990,8 @@ function templateLayout(tp) {
   const tops = tp.sections.filter(sec => !sec.parentId || !tp.sections.some(p => p.id === sec.parentId && !p.parentId));
   const kids = p => tp.sections.filter(sec => sec.parentId === p.id && sec !== p);
   const optOf = (sec, parent, id) => sec.optional || (parent && parent.optional) || (sec.optionalIds || []).includes(id);
-  const exs = (sec, parent, wantOpt) => sec.exerciseIds.filter(id => optOf(sec, parent, id) === wantOpt).map(id => S.ex.get(id)).filter(Boolean);
+  const exs = (sec, parent, wantOpt) => { const om = tplOrMap(sec);
+    return sec.exerciseIds.filter(id => optOf(sec, parent, id) === wantOpt && S.ex.has(id)).map(id => ({ex: S.ex.get(id), sec, or: om.get(id) ? tp.id + "|" + om.get(id) : null})); };
   const blocks = [], optSubs = [];
   const pushOpt = (name, list) => { if (!list.length) return; const g = optSubs.find(x => x.name === name); g ? g.items.push(...list) : optSubs.push({name, items: list}); };
   tops.forEach((top, i) => {
@@ -955,11 +1000,42 @@ function templateLayout(tp) {
         subs: kids(top).filter(c => !c.optional).map(c => ({name: c.name, items: exs(c, top, false)}))});
     }
     // optional parts
-    if (top.optional && /^optional$/i.test(top.name.trim())) exs(top, null, true).forEach(ex => pushOpt(optGroupName(top.name, ex), [ex]));
+    if (top.optional && /^optional$/i.test(top.name.trim())) exs(top, null, true).forEach(it => pushOpt(optGroupName(top.name, it.ex), [it]));
     else pushOpt(top.name, exs(top, null, true));
     kids(top).forEach(c => pushOpt(c.name, exs(c, top, true)));
   });
   return {blocks, opt: {subs: optSubs}};
+}
+// a template section's OR groups: Map exerciseId -> group key (only groups with 2+ existing members)
+function tplOrMap(sec) {
+  const m = new Map();
+  (sec.orGroups || []).forEach((g, i) => { const live = g.filter(id => sec.exerciseIds.includes(id) && S.ex.has(id)); if (live.length > 1) live.forEach(id => m.set(id, sec.id + ":" + i)); });
+  return m;
+}
+function cleanOrGroups(sec) {
+  sec.orGroups = (sec.orGroups || []).map(g => [...new Set(g.filter(id => sec.exerciseIds.includes(id)))]).filter(g => g.length > 1);
+  if (!sec.orGroups.length) delete sec.orGroups;
+}
+// session entries: an OR mark only counts when 2+ entries in the same place share it
+function normOr(entries) {
+  const where = e => [e.or, e.section, e.parent || "", !!e.optional].join("|");
+  const n = new Map(); entries.forEach(e => e.or && n.set(where(e), (n.get(where(e)) || 0) + 1));
+  entries.forEach(e => { if (e.or && n.get(where(e)) < 2) delete e.or; });
+}
+async function addTplOr(tp, sec, baseId, ex) {
+  if (sec.exerciseIds.includes(ex.id) && baseId !== ex.id && (sec.orGroups || []).some(g => g.includes(baseId) && g.includes(ex.id))) { toast("Already in this OR block"); return; }
+  if (ex.id === baseId) { toast("Pick a different exercise"); return; }
+  sec.orGroups = sec.orGroups || [];
+  let g = sec.orGroups.find(x => x.includes(baseId)); if (!g) sec.orGroups.push(g = [baseId]);
+  sec.orGroups.forEach(x => { const i = x.indexOf(ex.id); if (x !== g && i >= 0) x.splice(i, 1); });
+  g.push(ex.id);
+  sec.exerciseIds = sec.exerciseIds.filter(id => id !== ex.id);
+  const last = Math.max(...g.map(id => sec.exerciseIds.indexOf(id)));
+  sec.exerciseIds.splice(last + 1, 0, ex.id);
+  if ((sec.optionalIds || []).includes(baseId)) sec.optionalIds = [...new Set([...(sec.optionalIds || []), ex.id])];
+  cleanOrGroups(sec);
+  ORSEL.set(tp.id + "|" + tplOrMap(sec).get(ex.id), g.length - 1);
+  await saveTpl(tp); toast(`Added: ${S.ex.get(baseId)?.name} OR ${ex.name}`); render();
 }
 function optionalBlock(color, count, subs) {
   return h("div", {class: "optblock"},
@@ -968,8 +1044,10 @@ function optionalBlock(color, count, subs) {
     subs);
 }
 function progressBar(s) {
-  const main = s.entries.filter(e => !e.optional), opt = s.entries.filter(e => e.optional);
-  const done = main.filter(e => e.sets.some(logged)).length, optDone = opt.filter(e => e.sets.some(logged)).length;
+  const units = list => orUnits(list, e => e.or ? [e.or, e.section, e.parent || ""].join("|") : null).map(u => u.one ? [u.one] : u.items);
+  const main = units(s.entries.filter(e => !e.optional)), opt = units(s.entries.filter(e => e.optional));
+  const isDone = g => g.some(e => e.sets.some(logged));
+  const done = main.filter(isDone).length, optDone = opt.filter(isDone).length;
   const pct = main.length ? Math.round(done / main.length * 100) : 0;
   return h("div", {class: "prog"},
     h("div", {class: "prog-tr"}, h("i", {style: `width:${pct}%;background:${pct >= 100 ? "var(--green)" : "linear-gradient(90deg,var(--acc),var(--acc2))"}`})),
@@ -1031,13 +1109,13 @@ async function startSession(tplId, date) {
   const tp = S.templates.find(t => t.id === tplId);
   const s = {id: uid(), date, templateId: tp?.id || null, name: tp?.name || "Custom workout", color: tp?.color || "#64748b",
     startedAt: Date.now(), finished: false, note: "", entries: []};
-  if (tp) for (const sec of tp.sections) for (const id of sec.exerciseIds) {
+  if (tp) for (const sec of tp.sections) { const om = tplOrMap(sec); for (const id of sec.exerciseIds) {
     const e = S.ex.get(id); if (!e) continue;
     const par = sec.parentId ? tp.sections.find(p => p.id === sec.parentId) : null;
     s.entries.push({exerciseId: id, section: sec.name, ...(par ? {parent: par.name} : {}),
-      optional: !!(sec.optional || (par && par.optional) || (sec.optionalIds || []).includes(id)),
+      optional: !!(sec.optional || (par && par.optional) || (sec.optionalIds || []).includes(id)), ...(om.get(id) ? {or: om.get(id)} : {}),
       sets: Array.from({length: e.defaultSets || 3}, () => ({w: "", r: "", done: false}))});
-  }
+  } }
   await saveSession(s); go("session", {id: s.id});
 }
 function chooseTemplate(date) {
@@ -1070,7 +1148,9 @@ SCREENS.session = ({id}) => {
     h("div", {class: "dayrow"}, dateInp,
       s.entries.length ? h("button", {class: "ghost sm", style: "white-space:nowrap", onclick: () => arrangeDay(s)}, "⇅  Rearrange") : null),
     h("div", {class: "muted", style: "font-size:12px;margin-top:6px"}, "Changes here only affect this day."),
-    renderLayout(blocks, opt, s.color, (en, isOpt, n) => entryCard(s, en, save, n))),
+    renderLayout(blocks, opt, s.color, (en, isOpt, n) => entryCard(s, en, save, n), {
+      orKey: en => en.or ? [s.id, en.or, en.section, en.parent || ""].join("|") : null,
+      nameOf: en => S.ex.get(en.exerciseId)?.name || "Exercise", isDone: en => en.sets.some(logged)})),
     s.entries.length ? null : h("div", {class: "empty"}, "No exercises yet."),
     h("button", {class: "ghost full", style: "margin-top:20px", onclick: () => chooseSection(s)}, "+ Add exercise in a new or existing section"),
     h("label", {class: "f"}, "Notes"),
@@ -1088,6 +1168,19 @@ function addEntry(s, ex, section, optional = false, parent) {
   let idx = -1; s.entries.forEach((e, i) => { if (e.section === section && !!e.optional === optional && (e.parent || "") === (parent || "")) idx = i; });
   idx < 0 ? s.entries.push(en) : s.entries.splice(idx + 1, 0, en);
   saveSession(s); render();
+}
+function addOrEntry(s, en, alt) {
+  if (alt.id === en.exerciseId) { toast("Pick a different exercise"); return; }
+  if (!en.or) en.or = uid();
+  const same = e => e.or === en.or && e.section === en.section && (e.parent || "") === (en.parent || "") && !!e.optional === !!en.optional;
+  if (s.entries.some(e => same(e) && e.exerciseId === alt.id)) { toast("Already in this OR block"); return; }
+  const ne = {exerciseId: alt.id, section: en.section, optional: !!en.optional, ...(en.parent ? {parent: en.parent} : {}), or: en.or,
+    sets: Array.from({length: alt.defaultSets || 3}, () => ({w: "", r: "", done: false}))};
+  let last = -1; s.entries.forEach((e, i) => { if (same(e)) last = i; });
+  s.entries.splice(last + 1, 0, ne);
+  const n = s.entries.filter(same).length;
+  ORSEL.set([s.id, en.or, en.section, en.parent || ""].join("|"), n - 1);
+  saveSession(s); render(); toast(`${S.ex.get(en.exerciseId)?.name} OR ${alt.name}`);
 }
 function chooseSection(s) {
   const secs = [...new Set(s.entries.map(e => e.section))];
@@ -1144,9 +1237,10 @@ function entryCard(s, en, save, idx) {
     box,
     h("div", {class: "row"},
       h("button", {class: "ghost sm", onclick: () => { const p = en.sets[en.sets.length - 1]; en.sets.push({w: p?.w || "", r: "", u: p?.u || "kg"}); save(); draw(); }}, "+ Add set"),
+      h("button", {class: "ghost sm", title: "Add an alternative exercise (e.g. Cable OR Dumbbell)", onclick: () => pickExercise(alt => addOrEntry(s, en, alt))}, "+ OR"),
       h("button", {class: "ghost sm", style: "margin-left:auto", onclick: async () => {
         if (!(await ask(`Remove ${ex.name} from this day? The template is not affected.`, "Remove"))) return;
-        s.entries.splice(s.entries.indexOf(en), 1); saveSession(s); render();
+        s.entries.splice(s.entries.indexOf(en), 1); normOr(s.entries); saveSession(s); render();
       }}, "Remove")));
   return card;
 }
@@ -1241,7 +1335,8 @@ function arrangeEditor(groups, opt = {}) {
     const list = h("div", {class: "dlist"});
     g.items.forEach(it => {
       const ih = h("span", {class: "dh", title: "Hold and drag to move"}, "⠿");
-      const row = h("div", {class: "erow drow", "data-kind": "item", "data-key": it.key}, ih, h("div", {class: "grow"}, it.label), opt.itemExtras ? opt.itemExtras(g, it, draw) : null);
+      const row = h("div", {class: "erow drow " + (opt.itemClass ? opt.itemClass(g, it) : ""), "data-kind": "item", "data-key": it.key}, ih,
+        h("div", {class: "grow"}, opt.itemLabel ? opt.itemLabel(g, it) : it.label), opt.itemExtras ? opt.itemExtras(g, it, draw) : null);
       enableDrag(ih, row, "item", done);
       list.append(row);
     });
@@ -1271,7 +1366,7 @@ function arrangeEditor(groups, opt = {}) {
 function arrangeDay(s) {
   const groups = [];
   const add = (key, name, parent, extra = {}) => { let g = groups.find(x => x.key === key); if (!g) groups.push(g = {key, name, parent, items: [], ...extra}); return g; };
-  const item = en => ({key: uid(), en, label: S.ex.get(en.exerciseId)?.name || "Exercise"});
+  const item = en => ({key: uid(), en, or: en.or, label: S.ex.get(en.exerciseId)?.name || "Exercise"});
   s.entries.filter(e => !e.optional).forEach(en => {
     const top = add("t:" + (en.parent || en.section), en.parent || en.section, null);
     if (en.parent) add("c:" + en.parent + "/" + en.section, en.section, top.key).items.push(item(en)); else top.items.push(item(en));
@@ -1291,6 +1386,8 @@ function arrangeDay(s) {
     [g, ...kids].forEach(x => groups.splice(groups.indexOf(x), 1)); draw();
   }}, "✕");
   const ed = arrangeEditor(groups, {
+    itemClass: (g, it) => it.or && g.items.filter(x => x.or === it.or).length > 1 ? "inor" : "",
+    itemLabel: (g, it) => it.or && g.items.filter(x => x.or === it.or).length > 1 ? [h("span", {class: "orbadge"}, "OR"), it.label] : it.label,
     groupHead: (g, draw) => [g.isOpt ? h("b", {class: "grow", style: "color:var(--amber);font-size:16px"}, "Optional")
       : h("input", {class: "inp grow", value: g.name, placeholder: "Section name", oninput: e => g.name = e.target.value}), delBtn(g, draw)]
   });
@@ -1311,6 +1408,7 @@ function arrangeDay(s) {
           return en;
         });
       });
+      normOr(s.entries);
       saveSession(s); close(); render(); toast("Order saved");
     }}, "Done")]);
 }
@@ -1335,7 +1433,7 @@ SCREENS.template = ({id}) => {
     h("div", {class: "row"},
       h("button", {class: "btn grow", style: `background:linear-gradient(135deg,${tp.color},#5b8cff)`, onclick: () => startSession(tp.id, ymd(new Date()))}, "▶  Start workout today"),
       h("button", {class: "ghost", onclick: () => editTemplate(tp.id)}, "⇅  Edit / rearrange")),
-    renderLayout(blocks, opt, tp.color, (ex, isOpt, n) => tplExCard(ex, isOpt, n)),
+    renderLayout(blocks, opt, tp.color, (it, isOpt, n) => tplExCard(it.ex, isOpt, n, tp, it), {orKey: it => it.or, nameOf: it => it.ex.name}),
     h("div", {class: "row", style: "margin-top:24px"},
       h("button", {class: "ghost", onclick: () => editTemplate(tp.id)}, "Edit"),
       h("button", {class: "ghost", onclick: async () => {
@@ -1382,14 +1480,22 @@ function exMedia(ex) {
     ex.videos.length ? h("div", {class: "lchips"}, ex.videos.map(v => linkChip(v, ex))) : null
   ];
 }
-function tplExCard(ex, optional, idx) {
+function tplExCard(ex, optional, idx, tp, it) {
   return h("div", {class: "card"},
     exHeader(ex, idx, optional),
     exMedia(ex),
     h("div", {class: "pills"},
       h("span", {class: "pill best"}, "🏆 Best  ", h("b", {}, ex.best ? bestText(ex.best) : "none yet")),
       h("span", {class: "pill"}, "Sets  ", h("b", {}, ex.defaultSets || 3))),
-    formTips(ex));
+    formTips(ex),
+    tp && it ? h("div", {class: "row", style: "margin-top:10px"},
+      h("button", {class: "ghost sm", title: "Add an alternative (e.g. Cable OR Dumbbell)", onclick: () => pickExercise(alt => addTplOr(tp, it.sec, ex.id, alt))}, "+ OR"),
+      it.or ? h("button", {class: "ghost sm", style: "margin-left:auto", onclick: async () => {
+        if (!(await ask(`Remove ${ex.name} from this template? The other option stays.`, "Remove"))) return;
+        it.sec.exerciseIds = it.sec.exerciseIds.filter(x => x !== ex.id);
+        it.sec.optionalIds = (it.sec.optionalIds || []).filter(x => x !== ex.id); cleanOrGroups(it.sec);
+        await saveTpl(tp); render();
+      }}, "Remove") : null) : null);
 }
 function formTips(ex) {
   return ex.notes ? h("details", {class: "tips"}, h("summary", {}, "📋  Form tips"), h("div", {class: "tnotes"}, linkify(ex.notes))) : null;
@@ -1404,9 +1510,10 @@ function editTemplate(id) {
   const drawSw = () => { sw.innerHTML = ""; COLORS.forEach(c => sw.append(h("button", {class: "sw" + (t.color === c ? " on" : ""), style: `--c:${c}`, onclick: () => { t.color = c; drawSw(); }}))); };
   drawSw();
   const groups = t.sections.map(sec => ({key: sec.id, sec, parent: sec.parentId, isOpt: !!sec.optional && !sec.parentId,
-    items: sec.exerciseIds.filter(eid => S.ex.has(eid)).map(eid => ({key: uid(), eid, label: S.ex.get(eid).name, opt: (sec.optionalIds || []).includes(eid)}))}));
+    items: (om => sec.exerciseIds.filter(eid => S.ex.has(eid)).map(eid => ({key: uid(), eid, label: S.ex.get(eid).name, opt: (sec.optionalIds || []).includes(eid), or: om.get(eid)})))(tplOrMap(sec))}));
   const commit = () => {
     const secs = groups.map(g => { g.sec.exerciseIds = g.items.map(i => i.eid); g.sec.optionalIds = g.items.filter(i => i.opt).map(i => i.eid);
+      g.sec.orGroups = groupBy(g.items.filter(i => i.or), i => i.or).map(x => x.items.map(i => i.eid)); cleanOrGroups(g.sec);
       if (g.parent) g.sec.parentId = g.parent; else delete g.sec.parentId; return g.sec; });
     // only one level of nesting; drop links to missing sections; children follow their parent
     secs.forEach(x => { const p = secs.find(y => y.id === x.parentId); if (!p || p === x || p.parentId) delete x.parentId; });
@@ -1436,8 +1543,15 @@ function editTemplate(id) {
         parent ? h("div", {class: "muted", style: "font-size:12.5px;margin:6px 0"}, parent.sec.optional ? "Optional (from its parent section)" : "") : null,
         hasKids ? h("div", {class: "inside"}, "Has sub-sections inside") : h("div", {class: "inside"}, "Place:", sel)];
     },
+    itemClass: (g, it) => it.or && g.items.filter(x => x.or === it.or).length > 1 ? "inor" : "",
+    itemLabel: (g, it) => it.or && g.items.filter(x => x.or === it.or).length > 1 ? [h("span", {class: "orbadge"}, "OR"), it.label] : it.label,
     itemExtras: (g, it, draw) => [
-      h("button", {class: "mbtn opt" + (it.opt ? " on" : ""), onclick: () => { it.opt = !it.opt; draw(); }}, "optional"),
+      h("button", {class: "mbtn", title: "Add an alternative: this OR another exercise", onclick: () => pickExercise(ex => {
+        if (ex.id === it.eid) { toast("Pick a different exercise"); return; }
+        it.or = it.or || uid();
+        const i = Math.max(...g.items.map((x, j) => x.or === it.or ? j : -1));
+        g.items.splice(i + 1, 0, {key: uid(), eid: ex.id, label: ex.name, opt: it.opt, or: it.or}); draw(); })}, "+or"),
+      h("button", {class: "mbtn opt" + (it.opt ? " on" : ""), onclick: () => { it.opt = !it.opt; g.items.forEach(x => { if (it.or && x.or === it.or) x.opt = it.opt; }); draw(); }}, "optional"),
       h("button", {class: "mbtn", onclick: () => { g.items.splice(g.items.indexOf(it), 1); draw(); }}, "✕")],
     groupFoot: (g, draw) => h("div", {class: "row", style: "margin-top:8px"},
       h("button", {class: "ghost sm", onclick: () => pickExercise(ex => {
@@ -1922,7 +2036,7 @@ async function importData(file) {
 }
 
 /* =================== START =================== */
-const APP_VERSION = 32;
+const APP_VERSION = 35;
 /* =================== CLOUD SYNC (Firebase: Google sign-in + Firestore) ===================
    Data stays on the phone first (works offline). When signed in, every change is also saved to
    Firestore under users/{your-uid}/... and pulled on other devices. Newest change wins per item. */
@@ -1969,16 +2083,17 @@ async function cloudSignIn() {
 async function cloudSignOut() { if (CLOUD.auth) await CLOUD.authM.signOut(CLOUD.auth); await dbDel("meta", "cloudLinked"); toast("Signed out. Your data stays on this phone."); }
 function cloudStop() { CLOUD.unsubs.forEach(f => f()); CLOUD.unsubs = []; }
 // local → cloud form (photos become text; video files stay on the phone)
+const toMs = v => v && typeof v.toMillis === "function" ? v.toMillis() : (typeof v === "number" ? v : 0);
 async function toCloud(coll, obj) {
-  const o = {...obj};
+  const o = {...obj}; delete o._s;
   if (coll === "exercises") {
     o.image = obj.image ? await blobToDataURL(obj.image) : null; o.muscleImage = null;
     o.videos = (obj.videos || []).filter(v => v.type !== "file");
   }
-  return JSON.parse(JSON.stringify(o));
+  const out = JSON.parse(JSON.stringify(o)); out._s = CLOUD.fs.serverTimestamp(); return out;
 }
 function fromCloud(coll, d) {
-  const o = {...d}; delete o.deleted;
+  const o = {...d}; delete o.deleted; delete o._s;
   if (coll === "exercises") { o.image = d.image ? dataURLtoBlob(d.image) : null; o.videos = d.videos || []; }
   return o;
 }
@@ -1990,11 +2105,16 @@ async function pushDoc(coll, id) {
   if (!CLOUD.user) return;
   const tomb = coll === "meta" ? null : await dbGet("meta", "tomb:" + coll + ":" + id);
   const local = await localOf(coll, id);
+  const sentU = local ? (local._u || 0) : (tomb ? tomb.at : null);
   if (local) {
-    let data = coll === "meta" ? {entries: local.entries, _u: local._u || 0} : await toCloud(coll, local);
+    let data = coll === "meta" ? {entries: local.entries, _u: local._u || 0, _s: CLOUD.fs.serverTimestamp()} : await toCloud(coll, local);
     if (coll === "exercises" && JSON.stringify(data).length > 900000) data.image = null;   // Firestore 1 MB limit
     await CLOUD.fs.setDoc(fbPath(coll, id), data);
-  } else if (tomb) await CLOUD.fs.setDoc(fbPath(coll, id), {deleted: true, _u: tomb.at});
+  } else if (tomb) await CLOUD.fs.setDoc(fbPath(coll, id), {deleted: true, _u: tomb.at, _s: CLOUD.fs.serverTimestamp()});
+  // confirmed: forget it, unless it was edited again while uploading
+  const now = await localOf(coll, id), nowT = coll === "meta" ? null : await dbGet("meta", "tomb:" + coll + ":" + id);
+  const nowU = now ? (now._u || 0) : (nowT ? nowT.at : null);
+  if (nowU === sentU) await clearDirty(coll + "/" + id);
 }
 // remember changes and send them shortly after (several quick edits = one upload)
 function cloudQueue(coll, id) {
@@ -2008,6 +2128,7 @@ function cloudQueue(coll, id) {
   }, document.visibilityState === "hidden" ? 0 : 1200);   // app in background: send right away
 }
 async function applyRemote(coll, id, d) {
+  await clearDirty(coll + "/" + id);
   if (coll === "meta") {
     if (id !== "bodyweight" || d.deleted) return;
     BW = d.entries || []; await rawPut("meta", {key: "bodyweight", entries: BW, _u: d._u}); return;
@@ -2030,10 +2151,10 @@ function rerenderSoon() {   // refresh the screen after remote changes, but neve
 }
 // full two-way merge: newest version of each item wins
 async function reconcile() {
-  const uid = CLOUD.user.uid; let changed = false;
+  const uid = CLOUD.user.uid; let changed = false, maxS = 0;
   for (const coll of [...SYNCED, "meta"]) {
     const snap = await CLOUD.fs.getDocs(CLOUD.fs.collection(CLOUD.db, "users", uid, coll));
-    const remote = new Map(); snap.forEach(d => remote.set(d.id, d.data()));
+    const remote = new Map(); snap.forEach(d => { const x = d.data(); remote.set(d.id, x); maxS = Math.max(maxS, toMs(x._s)); });
     const localIds = coll === "meta" ? ["bodyweight"] : (await dbAll(coll)).map(x => x.id);
     const tombs = coll === "meta" ? [] : (await dbAll("meta")).filter(m => String(m.key).startsWith("tomb:" + coll + ":")).map(m => [m.key.split(":").slice(2).join(":"), m.at]);
     const ids = new Set([...remote.keys(), ...localIds, ...tombs.map(t => t[0])]);
@@ -2044,19 +2165,51 @@ async function reconcile() {
       else if (lu > ru && lu >= 0) await pushDoc(coll, id);
     }
   }
+  // everything is in step now: remember where we are, nothing left to upload
+  DIRTY = new Set(); await saveDirty();
+  await rawPut("meta", {key: "cloudMark", uid, s: maxS, full: Date.now()});
   return changed;
 }
-function cloudListen() {
-  cloudStop();
+// cheap sync: download only what changed in the cloud since last time, upload only local changes
+const OVERLAP = window.SYNC_OVERLAP ?? 2 * 60000;   // small safety overlap
+const sinceQuery = (coll, ms) => CLOUD.fs.query(CLOUD.fs.collection(CLOUD.db, "users", CLOUD.user.uid, coll), CLOUD.fs.where("_s", ">", CLOUD.fs.Timestamp.fromMillis(Math.max(0, ms - OVERLAP))));
+async function bumpMark(ms) {
+  const m = await dbGet("meta", "cloudMark"); if (!m || m.uid !== CLOUD.user.uid || ms <= m.s) return;
+  m.s = ms; await rawPut("meta", m);
+}
+async function quickSync() {
+  const m = await dbGet("meta", "cloudMark");
+  // first time on this phone/account, or once a week as a safety net: full two-way check
+  if (!m || m.uid !== CLOUD.user.uid || Date.now() - (m.full || 0) > 7 * 86400000) return await reconcile();
+  let changed = false, maxS = m.s;
   for (const coll of [...SYNCED, "meta"]) {
-    CLOUD.unsubs.push(CLOUD.fs.onSnapshot(CLOUD.fs.collection(CLOUD.db, "users", CLOUD.user.uid, coll), async snap => {
-      let changed = false;
+    const snap = await CLOUD.fs.getDocs(sinceQuery(coll, m.s));
+    const docs = []; snap.forEach(d => docs.push([d.id, d.data()]));
+    for (const [id, r] of docs) {
+      maxS = Math.max(maxS, toMs(r._s));
+      const l = await localOf(coll, id), t = coll === "meta" ? null : await dbGet("meta", "tomb:" + coll + ":" + id);
+      const lu = l ? (l._u || 0) : (t ? t.at : -1);
+      if ((r._u || 0) > lu) { await applyRemote(coll, id, r); changed = true; }
+    }
+  }
+  for (const k of [...await dirtySet()]) { const i = k.indexOf("/"); await pushDoc(k.slice(0, i), k.slice(i + 1)); }
+  await bumpMark(maxS);
+  return changed;
+}
+async function cloudListen() {
+  cloudStop();
+  const m = await dbGet("meta", "cloudMark"); const from = m ? m.s : 0;
+  for (const coll of [...SYNCED, "meta"]) {
+    CLOUD.unsubs.push(CLOUD.fs.onSnapshot(sinceQuery(coll, from), async snap => {
+      let changed = false, maxS = 0;
       for (const ch of snap.docChanges()) {
         if (ch.doc.metadata && ch.doc.metadata.hasPendingWrites) continue;   // our own upload
         const d = ch.doc.data(), l = await localOf(coll, ch.doc.id);
+        maxS = Math.max(maxS, toMs(d._s));
         const lu = l ? (l._u || 0) : -1;
         if ((d._u || 0) > lu) { await applyRemote(coll, ch.doc.id, d); changed = true; }
       }
+      if (maxS) await bumpMark(maxS);
       if (changed) { CLOUD.last = Date.now(); cloudSetState("ok"); rerenderSoon(); }
     }, err => cloudSetState("error", err.message)));
   }
@@ -2073,7 +2226,7 @@ async function cloudStart() {
   if (CLOUD.busy) return; CLOUD.busy = true;
   try {
     if (!navigator.onLine) { cloudSetState("offline"); return; }
-    cloudSetState("syncing");
+    cloudSetState("syncing"); CLOUD.lastFull = Date.now();
     const linked = await dbGet("meta", "cloudLinked");
     if (!linked || linked.uid !== CLOUD.user.uid) {
       let cnt = 0; (await CLOUD.fs.getDocs(CLOUD.fs.collection(CLOUD.db, "users", CLOUD.user.uid, "sessions"))).forEach(d => { if (!d.data().deleted) cnt++; });
@@ -2082,8 +2235,8 @@ async function cloudStart() {
       }
       await rawPut("meta", {key: "cloudLinked", uid: CLOUD.user.uid, email: CLOUD.user.email, at: Date.now()});
     }
-    const changed = await reconcile();
-    cloudListen();
+    const changed = await quickSync();
+    await cloudListen();
     CLOUD.last = Date.now(); cloudSetState("ok");
     if (changed) rerenderSoon();
   } catch (err) { cloudSetState("error", err.message); }
@@ -2101,7 +2254,9 @@ function cloudFlush() {
 function saveNow() { flushPending(); setTimeout(cloudFlush, 0); }
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") saveNow();
-  else if (CLOUD.user && navigator.onLine) reconcile().catch(() => {});   // back in the app: catch up
+  else if (CLOUD.user && navigator.onLine && Date.now() - (CLOUD.lastFull || 0) > 2 * 60000) {   // back in the app: fetch only what changed
+    CLOUD.lastFull = Date.now(); quickSync().then(c => { if (c) rerenderSoon(); }).catch(() => {});
+  }
 });
 addEventListener("pagehide", saveNow);
 addEventListener("offline", () => cloudSetState("offline"));
