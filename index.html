@@ -591,8 +591,25 @@ function openDB() {
       ["exercises","templates","sessions","photos"].forEach(s => { if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, {keyPath:"id"}); });
       if (!d.objectStoreNames.contains("meta")) d.createObjectStore("meta", {keyPath:"key"});
     };
-    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+    // an older copy of the app is still open (other tab / app window): the upgrade waits for it to close
+    q.onblocked = () => bootNotice("Updating your data…", "Another Gym Log window is still open with the old version. Close it (swipe it away in recent apps, or close the Chrome tab) and this screen continues by itself.", true);
+    q.onsuccess = () => {
+      const d = q.result;
+      d.onversionchange = () => { d.close(); location.reload(); };   // a newer version needs the database: step aside
+      res(d);
+    };
+    q.onerror = () => rej(q.error);
   });
+}
+// a message instead of a blank screen while starting up (with a Reload button)
+function bootNotice(title, msg, waiting) {
+  let n = document.getElementById("bootnote");
+  if (!n) { n = document.createElement("div"); n.id = "bootnote"; document.getElementById("app").append(n); }
+  n.innerHTML = "";
+  n.append(h("div", {class: "wrap", style: "padding-top:40px"}, h("div", {class: "card"},
+    h("b", {style: "font-size:17px"}, (waiting ? "⏳ " : "⚠️ ") + title),
+    h("p", {class: "muted", style: "line-height:1.5"}, msg),
+    h("button", {class: "btn", style: "margin-top:6px", onclick: () => location.reload()}, "Reload"))));
 }
 const rq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const dbAll = s => rq(db.transaction(s).objectStore(s).getAll());
@@ -2441,7 +2458,7 @@ async function importData(file) {
 }
 
 /* =================== START =================== */
-const APP_VERSION = 43;
+const APP_VERSION = 44;
 /* =================== CLOUD SYNC (Firebase: Google sign-in + Firestore) ===================
    Data stays on the phone first (works offline). When signed in, every change is also saved to
    Firestore under users/{your-uid}/... and pulled on other devices. Newest change wins per item. */
@@ -2723,6 +2740,8 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
 (async function init() {
+  // never sit on a blank screen: if starting takes too long, say so and offer Reload
+  const slow = setTimeout(() => { if (!document.querySelector(".topwrap")) bootNotice("Still starting…", "This is taking longer than usual. If another Gym Log window is open, close it. Otherwise tap Reload. Your data is safe on this phone and in the cloud.", true); }, 6000);
   try {
     db = await openDB();
     await seedIfEmpty();
@@ -2731,11 +2750,12 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     await runImports();
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
     history.replaceState({}, "");
+    clearTimeout(slow); document.getElementById("bootnote")?.remove();
     render();
     cloudInit();
   } catch (err) {
-    $("#app").append(h("div", {class: "wrap"}, h("div", {class: "card"}, h("b", {}, "Storage not available"),
-      h("p", {class: "muted"}, "This browser blocked the database for this file. Open it in Chrome, or host it (GitHub Pages / Netlify) and open the link once. Error: " + err.message))));
+    clearTimeout(slow);
+    bootNotice("The app couldn't start", "Your data is safe. Tap Reload. If it keeps happening, send this message to fix it: " + (err && err.message || err), false);
   }
 })();
 </script>
