@@ -844,7 +844,8 @@ async function migrateVariations() {
       if (parts.length >= 2 && !hasVariants(ex)) {
         const cap = n => n[0].toUpperCase() + n.slice(1);
         ex.name = m[1].trim(); ex.mainLabel = cap(parts[0]);
-        ex.vars = parts.slice(1).map(n => ({id: uid(), name: cap(n), image: null, best: null})); ch = true;
+        // same ids on every phone (exercise id + position), so two phones converting never clash
+        ex.vars = parts.slice(1).map((n, i) => ({id: ex.id + "-v" + (i + 1), name: cap(n), best: null})); ch = true;
       }
     }
     if (ch) await saveEx(ex);
@@ -2440,7 +2441,7 @@ async function importData(file) {
 }
 
 /* =================== START =================== */
-const APP_VERSION = 42;
+const APP_VERSION = 43;
 /* =================== CLOUD SYNC (Firebase: Google sign-in + Firestore) ===================
    Data stays on the phone first (works offline). When signed in, every change is also saved to
    Firestore under users/{your-uid}/... and pulled on other devices. Newest change wins per item. */
