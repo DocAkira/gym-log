@@ -297,6 +297,7 @@ body.drag-item,body.drag-group,body.drag-child{user-select:none;-webkit-user-sel
 .day.sel{outline:2px solid var(--acc);outline-offset:1px}
 .dots{display:flex;gap:3px;height:6px}
 .dots i.bwdot{background:transparent;border:1.5px solid var(--acc2)}
+.dots i.tdot{background:transparent;border:1.5px solid var(--amber)}
 .dots i{width:6px;height:6px;border-radius:50%;background:var(--c)}
 /* body */
 .body{width:100%;height:auto;display:block}
@@ -1045,7 +1046,8 @@ function secNav(items, color) {
     h("button", {class: "snchip" + (it.opt ? " opt" : ""), "data-t": it.id, style: it.color ? `--c:${it.color}` : null, onclick: () => {
       const el = document.getElementById(it.id); if (!el) return;
       const off = (document.querySelector(".topwrap")?.offsetHeight || 0) + 8;
-      pinUntil = Date.now() + 1000; mark(it.id);   // highlight what you tapped, even if the page can't scroll that far
+      pinUntil = Date.now() + 4000; mark(it.id);   // highlight what you tapped until the scroll stops (long pages take a while)
+      addEventListener("scrollend", () => { pinUntil = 0; scrollHook && scrollHook(); }, {once: true});
       scrollTo({top: el.getBoundingClientRect().top + scrollY - off, behavior: "smooth"});
     }}, it.label)));
   let last = null, pinUntil = 0;
@@ -1126,24 +1128,42 @@ function orBlock(u, isOpt, n, card, o) {
   show(Math.min(ORSEL.has(u.or) ? ORSEL.get(u.or) : def, u.items.length - 1));
   return blk;
 }
+// how many exercises a list really has: an OR block (ex1 OR ex2) is ONE exercise;
+// one tagged optional (even outside the Optional section) counts as optional
+function countUnits(items, o = {}, allOpt = false) {
+  let m = 0, op = 0;
+  orUnits(items, o.orKey).forEach(u => { const its = u.one !== undefined ? [u.one] : u.items;
+    if (allOpt || (o.isOpt && its.every(o.isOpt))) op++; else m++; });
+  return {m, op};
+}
+const countText = c => `${c.m} exercise${c.m === 1 ? "" : "s"}${c.op ? ` + ${c.op} optional` : ""}`;
+function tplCounts(tp) {
+  const {blocks, opt} = templateLayout(tp), o = {orKey: it => it.or, isOpt: it => it.opt};
+  const add = (a, b) => ({m: a.m + b.m, op: a.op + b.op});
+  let c = {m: 0, op: 0};
+  blocks.forEach(b => { c = add(c, countUnits(b.own, o)); b.subs.forEach(x => c = add(c, countUnits(x.items, o))); });
+  opt.subs.forEach(x => c = add(c, countUnits(x.items, o, true)));
+  return c;
+}
 function renderLayout(blocks, opt, color, card, o = {}) {
   let k = 0;
   const list = (items, isOpt) => orUnits(items, o.orKey).map(u => u.one !== undefined ? card(u.one, isOpt, ++k) : orBlock(u, isOpt, ++k, card, o));
-  const cnt = n => h("span", {class: "cnt"}, `${n} exercise${n === 1 ? "" : "s"}`);
+  const cnt = c => h("span", {class: "cnt"}, countText(c));
+  const sum = (a, b) => ({m: a.m + b.m, op: a.op + b.op});
   const sub = (sb, isOpt) => h("div", {class: "subsec"},
-    h("div", {class: "subhead"}, sb.name, h("span", {class: "cnt"}, String(sb.items.length))),
+    h("div", {class: "subhead"}, sb.name, h("span", {class: "cnt"}, (c => isOpt ? String(c.op) : c.m + (c.op ? ` + ${c.op} opt.` : ""))(countUnits(sb.items, o, isOpt)))),
     list(sb.items, isOpt),
     sb.add ? h("button", {class: "addbtn", onclick: sb.add}, `+ Add to ${sb.name}`) : null);
   const out = blocks.map((b, bi) => h("div", {class: "secblock", id: b.id, style: `--c:${secColor(bi)}`},
-    h("div", {class: "sechead"}, b.name, cnt(b.own.length + b.subs.reduce((n, x) => n + x.items.length, 0))),
+    h("div", {class: "sechead"}, b.name, cnt(b.subs.reduce((a, x) => sum(a, countUnits(x.items, o)), countUnits(b.own, o)))),
     list(b.own, false),
     b.subs.map(x => sub(x, false)),
     b.add ? h("button", {class: "addbtn", onclick: b.add}, `+ Add exercise to ${b.name}`) : null,
     !b.own.length && !b.subs.length && !b.add ? h("div", {class: "muted", style: "font-size:13px;margin:0 4px 6px"}, "Empty section") : null));
   if (opt && opt.subs.length) {
-    const n = opt.subs.reduce((a, x) => a + x.items.length, 0);
+    const n = opt.subs.reduce((a, x) => a + countUnits(x.items, o, true).op, 0);
     out.push(h("div", {class: "secblock", id: "sec-opt", style: "--c:var(--amber)"},
-      h("div", {class: "sechead"}, "Optional", h("span", {class: "badge opt"}, "optional"), cnt(n)),
+      h("div", {class: "sechead"}, "Optional", h("span", {class: "badge opt"}, "optional"), h("span", {class: "cnt"}, `${n} exercise${n === 1 ? "" : "s"}`)),
       opt.subs.map(x => sub(x, true))));
   }
   return out;
@@ -1255,7 +1275,7 @@ SCREENS.home = () => {
     h("div", {class: "grid2"},
       S.templates.map(tp => h("button", {class: "tcard", style: `--c:${tp.color}`, onclick: () => startSession(tp.id, t)},
         todays.some(x => x.templateId === tp.id) ? h("span", {class: "badge", style: "align-self:flex-start;margin:0"}, "▶ continue") : null,
-        h("b", {}, tp.name), h("small", {}, `${tp.sections.reduce((n, s) => n + s.exerciseIds.length, 0)} exercises · ${tp.sections.length} sections`))),
+        h("b", {}, tp.name), h("small", {}, `${countText(tplCounts(tp))} · ${tp.sections.length} sections`))),
       h("button", {class: "tcard", style: "--c:#4b5563", onclick: () => startSession(null, t)}, h("b", {}, "+ Empty"), h("small", {}, "Pick exercises as you go"))),
     h("div", {class: "sec"}, "This week · Mon to Sun"),
     h("div", {class: "stats"},
@@ -1319,7 +1339,7 @@ SCREENS.session = ({id}) => {
     h("div", {class: "muted", style: "font-size:12px;margin-top:6px"}, "Changes here only affect this day."),
     renderLayout(blocks, opt, s.color, (en, isOpt, n) => entryCard(s, en, save, n), {
       orKey: en => en.or ? [s.id, en.or, en.section, en.parent || ""].join("|") : null,
-      nameOf: en => S.ex.get(en.exerciseId)?.name || "Exercise", isDone: en => en.sets.some(logged)})),
+      nameOf: en => S.ex.get(en.exerciseId)?.name || "Exercise", isDone: en => en.sets.some(logged), isOpt: en => !!en.tag})),
     s.entries.length ? null : h("div", {class: "empty"}, "No exercises yet."),
     h("button", {class: "ghost full", style: "margin-top:20px", onclick: () => chooseSection(s)}, "+ Add exercise in a new or existing section"),
     h("label", {class: "f"}, "Notes"),
@@ -1601,15 +1621,12 @@ SCREENS.template = ({id}) => {
   const tp = S.templates.find(t => t.id === id);
   if (!tp) return screen("Template not found", {back: true});
   const {blocks, opt} = templateLayout(tp);
-  const inSecs = blocks.flatMap(b => [...b.own, ...b.subs.flatMap(x => x.items)]);
-  const total = inSecs.filter(i => !i.opt).length;
-  const optN = opt.subs.reduce((a, x) => a + x.items.length, 0) + inSecs.filter(i => i.opt).length;
-  return screen(tp.name, {back: true, sub: `${total} exercises${optN ? ` + ${optN} optional` : ""}`, bar: secNav(navItems(blocks, opt), tp.color),
+  return screen(tp.name, {back: true, sub: countText(tplCounts(tp)), bar: secNav(navItems(blocks, opt), tp.color),
       right: h("button", {class: "icon", onclick: () => editTemplate(tp.id)}, "✎")},
     h("div", {class: "row"},
       h("button", {class: "btn grow", style: `background:linear-gradient(135deg,${tp.color},#5b8cff)`, onclick: () => startSession(tp.id, ymd(new Date()))}, "▶  Start workout today"),
       h("button", {class: "ghost", onclick: () => editTemplate(tp.id)}, "⇅  Edit / rearrange")),
-    renderLayout(blocks, opt, tp.color, (it, isOpt, n) => tplExCard(it.ex, isOpt || it.opt, n, tp, it), {orKey: it => it.or, nameOf: it => it.ex.name}),
+    renderLayout(blocks, opt, tp.color, (it, isOpt, n) => tplExCard(it.ex, isOpt || it.opt, n, tp, it), {orKey: it => it.or, nameOf: it => it.ex.name, isOpt: it => it.opt}),
     h("div", {class: "row", style: "margin-top:24px"},
       h("button", {class: "ghost", onclick: () => editTemplate(tp.id)}, "Edit"),
       h("button", {class: "ghost", onclick: async () => {
@@ -2090,7 +2107,7 @@ SCREENS.calendar = () => {
     const key = `${y}-${pad(m + 1)}-${pad(d)}`, ss = (by[key] || []).filter(s => setCount(s) > 0 || !s.finished);
     ss.forEach(s => { monthCount++; monthSets += setCount(s); });
     grid.append(h("button", {class: "day" + (ss.length ? " has" : "") + (key === today ? " today" : "") + (key === calSel ? " sel" : ""), onclick: () => { calSel = key; render(); }},
-      h("span", {}, d), h("div", {class: "dots"}, ss.slice(0, 3).map(s => h("i", {style: `--c:${s.color}`})), bwOn(key) ? h("i", {class: "bwdot"}) : null)));
+      h("span", {}, d), h("div", {class: "dots"}, ss.slice(0, 3).map(s => h("i", {style: `--c:${s.color}`})), bwOn(key) ? h("i", {class: "bwdot"}) : null, testsOn(key).length ? h("i", {class: "tdot"}) : null)));
   }
   const daySessions = (by[calSel] || []).sort((a, b) => a.startedAt - b.startedAt);
   return screen("Calendar", {},
@@ -2100,10 +2117,15 @@ SCREENS.calendar = () => {
         h("div", {class: "muted", style: "font-size:12px"}, `${monthCount} workout${monthCount === 1 ? "" : "s"} · ${monthSets} set${monthSets === 1 ? "" : "s"}`)),
       h("button", {class: "icon", onclick: () => { calMonth = new Date(y, m + 1, 1); render(); }}, "›")),
     grid,
-    h("div", {class: "legend", style: "margin-top:12px"}, S.templates.map(t => h("span", {}, h("i", {style: `background:${t.color}`}), t.name))),
+    h("div", {class: "legend", style: "margin-top:12px"}, S.templates.map(t => h("span", {}, h("i", {style: `background:${t.color}`}), t.name)),
+      h("span", {}, h("i", {style: "background:transparent;border:1.5px solid var(--acc2)"}), "Body weight"),
+      h("span", {}, h("i", {style: "background:transparent;border:1.5px solid var(--amber)"}), "Push-ups / plank")),
     h("div", {class: "sec"}, fmtDate(calSel)),
     bwOn(calSel) ? h("div", {class: "card row", style: "border-color:rgba(34,211,238,.3)"}, h("span", {}, "⚖️"), h("b", {class: "grow"}, "Body weight"), h("b", {}, `${bwOn(calSel).w} kg`)) : null,
-    daySessions.length ? daySessions.map(x => sessionCard(x, {del: true})) : h("div", {class: "muted", style: "font-size:13px;margin-bottom:12px"}, "Nothing logged this day."),
+    testsOn(calSel).map(([k, x]) => { const T = TESTS[k], b = testBest(k, T.types ? typeOf(x) : null);
+      return h("div", {class: "card row", style: "border-color:rgba(255,176,32,.3);cursor:pointer", onclick: () => pastReadings(k)}, h("span", {}, T.icon),
+        h("b", {class: "grow"}, T.title + (T.types ? ` · ${typeOf(x)}` : "")), h("b", {style: x === b ? "color:var(--amber)" : ""}, (x === b ? "🏆 " : "") + T.fmt(x.w))); }),
+    daySessions.length ? daySessions.map(x => sessionCard(x, {del: true})) : (bwOn(calSel) || testsOn(calSel).length ? null : h("div", {class: "muted", style: "font-size:13px;margin-bottom:12px"}, "Nothing logged this day.")),
     h("button", {class: "ghost full", onclick: () => chooseTemplate(calSel)}, "+ Log workout on this day"));
 };
 
@@ -2143,6 +2165,8 @@ function mergeBW(aE, aG, bE, bG) {
   return {entries, gone};
 }
 const bwOn = date => BW.find(x => x.date === date);
+// push-ups (every type) and plank results saved on a day: [[testKey, entry], ...]
+const testsOn = date => Object.keys(TESTS).flatMap(k => LOGS[k].entries.filter(x => x.date === date).map(x => [k, x]));
 function bodyWeightCard() {
   const last = BW[BW.length - 1], prev = BW[BW.length - 2];
   const diff = last && prev ? Math.round((last.w - prev.w) * 10) / 10 : null;
@@ -2458,7 +2482,7 @@ async function importData(file) {
 }
 
 /* =================== START =================== */
-const APP_VERSION = 45;
+const APP_VERSION = 46;
 /* =================== CLOUD SYNC (Firebase: Google sign-in + Firestore) ===================
    Data stays on the phone first (works offline). When signed in, every change is also saved to
    Firestore under users/{your-uid}/... and pulled on other devices. Newest change wins per item. */
