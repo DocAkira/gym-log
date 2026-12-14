@@ -53,6 +53,34 @@ a{color:inherit}
 .pickhead span{font-size:12px;color:var(--muted);font-weight:600}
 .bwcard{border-color:rgba(34,211,238,.3)}
 .bwlast{font-size:22px;font-weight:800}
+.testcard{border-color:rgba(255,176,32,.3)}
+.vpick{margin:2px 0 10px;display:flex;flex-direction:column;gap:6px}
+.vrow{display:flex;align-items:center;gap:8px;min-width:0}
+.vlbl{flex:none;width:58px;font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.vrow .chips{flex:1;min-width:0;padding-bottom:2px}
+.vrow .chip{font-weight:650}
+.vpick .chip{font-weight:650}
+.vpick .chip .tb{color:var(--amber);font-weight:800;font-size:11.5px}
+.vitem{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.vitem:first-of-type{border-top:0}
+.vth{flex:none;width:52px;height:52px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;font-size:20px;line-height:1}
+.vth.empty{background:var(--card2);border:1px dashed var(--line)}
+.vth img{width:100%;height:100%;object-fit:contain}
+.vth{position:relative}
+.vth.inherited img{opacity:.45}
+.vcam{position:absolute;right:3px;bottom:2px;font-size:13px}
+.vord{display:flex;flex-direction:column;gap:3px}
+.vinfo{background:none;border:0;padding:3px 0 0;color:var(--acc2);font-size:12.5px;font-weight:600;text-align:left}
+.vord .mbtn{padding:2px 9px;min-height:0;line-height:1.3}
+.vord .mbtn:disabled{opacity:.25}
+.vitem select{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:6px;font-size:12.5px;max-width:96px}
+.vhead{display:flex;align-items:center;justify-content:space-between;margin:12px 0 2px}
+.vhead b{font-size:14px}
+.typechips .chip{font-weight:650}
+.typechips .chip .tb{color:var(--amber);font-weight:800;font-size:11.5px}
+.typechips .addtype{border-style:dashed}
+.typetag{display:inline-block;margin-left:6px;font-size:11px;color:var(--amber);border:1px solid rgba(255,176,32,.35);border-radius:6px;padding:0 5px}
+.bwlast.best,b.best{color:var(--amber)}
 .bwlast small{font-size:12px;margin-left:4px}
 .up{color:var(--green)}
 .down{color:#60a5fa}
@@ -416,8 +444,22 @@ function bodySVG(view, fill, opts = {}) {
   return `<svg viewBox="${opts.viewBox || "0 0 200 412"}" class="body">${defs}` +
     `<g fill="url(#bmsil)" stroke="#3a4150" stroke-width=".8"><ellipse cx="100" cy="30" rx="14.5" ry="18.5"/><path d="M93 44 L107 44 L108 56 L92 56 Z"/>${sil}${mir(sil)}</g>` +
     `<g stroke="none">${mus}</g>` +
-    `<g fill="url(#bmsheen)" pointer-events="none">${sheen}</g></svg>`;
+    `<g fill="url(#bmsheen)" pointer-events="none">${sheen}</g>` +
+    (view === "front" ? FACE_FRONT : FACE_BACK) + `</svg>`;
 }
+// head details so front and back never look alike: a face on the front, hair on the back
+const FACE_FRONT = `<g pointer-events="none">` +
+  `<ellipse cx="85.6" cy="31" rx="2.2" ry="4" fill="#2a2f39" stroke="#3a4150" stroke-width=".7"/><ellipse cx="114.4" cy="31" rx="2.2" ry="4" fill="#2a2f39" stroke="#3a4150" stroke-width=".7"/>` +
+  `<path d="M90.6 23.6 Q94.6 21.6 98.2 23.4 M101.8 23.4 Q105.4 21.6 109.4 23.6" fill="none" stroke="#6b7385" stroke-width="1.3" stroke-linecap="round"/>` +
+  `<ellipse cx="94.4" cy="28" rx="2.6" ry="1.9" fill="#e7e9f0"/><ellipse cx="105.6" cy="28" rx="2.6" ry="1.9" fill="#e7e9f0"/>` +
+  `<circle cx="94.6" cy="28.1" r="1.25" fill="#22d3ee"/><circle cx="105.8" cy="28.1" r="1.25" fill="#22d3ee"/>` +
+  `<circle cx="95" cy="27.6" r=".4" fill="#fff"/><circle cx="106.2" cy="27.6" r=".4" fill="#fff"/>` +
+  `<path d="M100 29.5 L98.6 34.2 Q100 35 101.4 34.2" fill="none" stroke="#5c6476" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>` +
+  `<path d="M95.6 39 Q100 42 104.4 39" fill="none" stroke="#8a93a8" stroke-width="1.4" stroke-linecap="round"/></g>`;
+const FACE_BACK = `<g pointer-events="none">` +
+  `<ellipse cx="85.6" cy="31" rx="2.2" ry="4" fill="#2a2f39" stroke="#3a4150" stroke-width=".7"/><ellipse cx="114.4" cy="31" rx="2.2" ry="4" fill="#2a2f39" stroke="#3a4150" stroke-width=".7"/>` +
+  `<path d="M85.6 30 C85 17 91 11.4 100 11.4 C109 11.4 115 17 114.4 30 C112 38 108 41.5 100 42 C92 41.5 88 38 85.6 30 Z" fill="#151820" stroke="#3a4150" stroke-width=".7"/>` +
+  `<path d="M91 18 Q95 24 94 33 M100 14 L100 40 M109 18 Q105 24 106 33 M95.5 14.5 Q98 22 97 38 M104.5 14.5 Q102 22 103 38" fill="none" stroke="#2c323e" stroke-width=".9" stroke-linecap="round"/></g>`;
 const IDLE = "#3a404d";
 function mix(a, b, t) {
   const p = x => [1,3,5].map(i => parseInt(x.slice(i, i+2), 16));
@@ -543,11 +585,11 @@ function ytId(url) { const m = String(url).match(/(?:youtu\.be\/|[?&]v=|shorts\/
 let db;
 function openDB() {
   return new Promise((res, rej) => {
-    const q = indexedDB.open("gymlog", 1);
-    q.onupgradeneeded = () => {
+    const q = indexedDB.open("gymlog", 2);
+    q.onupgradeneeded = () => {   // v2 adds "photos": one record per variation photo (keeps each cloud record small)
       const d = q.result;
-      ["exercises","templates","sessions"].forEach(s => d.createObjectStore(s, {keyPath:"id"}));
-      d.createObjectStore("meta", {keyPath:"key"});
+      ["exercises","templates","sessions","photos"].forEach(s => { if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, {keyPath:"id"}); });
+      if (!d.objectStoreNames.contains("meta")) d.createObjectStore("meta", {keyPath:"key"});
     };
     q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
   });
@@ -557,12 +599,12 @@ const dbAll = s => rq(db.transaction(s).objectStore(s).getAll());
 const dbGet = (s, k) => rq(db.transaction(s).objectStore(s).get(k));
 const rawPut = (s, v) => rq(db.transaction(s, "readwrite").objectStore(s).put(v));
 const rawDel = (s, k) => rq(db.transaction(s, "readwrite").objectStore(s).delete(k));
-const SYNCED = ["exercises", "templates", "sessions"];
+const SYNCED = ["exercises", "templates", "sessions", "photos"];
 const dbPut = async (s, v) => {
-  if (SYNCED.includes(s) || (s === "meta" && v.key === "bodyweight")) v._u = Date.now();
+  if (SYNCED.includes(s) || (s === "meta" && LOG_KEYS.includes(v.key))) v._u = Date.now();
   const r = await rawPut(s, v);
   if (SYNCED.includes(s)) { await markDirty(s + "/" + v.id); cloudQueue(s, v.id); }
-  else if (s === "meta" && v.key === "bodyweight") { await markDirty("meta/bodyweight"); cloudQueue("meta", "bodyweight"); }
+  else if (s === "meta" && LOG_KEYS.includes(v.key)) { await markDirty("meta/" + v.key); cloudQueue("meta", v.key); }
   return r;
 };
 const dbDel = async (s, k) => {
@@ -583,8 +625,67 @@ async function loadAll() {
   S.ex = new Map((await dbAll("exercises")).map(e => [e.id, e]));
   S.templates = (await dbAll("templates")).sort((a, b) => a.order - b.order);
   S.sessions = await dbAll("sessions");
+  S.photos = await dbAll("photos");
+}
+// a variation's own photo lives in its own record "v-<variation id>" (same id on every phone)
+const vPhotoId = it => "v-" + it.id;
+const vImg = it => { const p = (S.photos || []).find(x => x.id === vPhotoId(it)); return p ? p.data : it.image || null; };
+async function setVarPhoto(it, url) {
+  const o = {id: vPhotoId(it), data: url}; const i = S.photos.findIndex(x => x.id === o.id);
+  i < 0 ? S.photos.push(o) : (S.photos[i] = o); delete it.image; await dbPut("photos", o);
+}
+async function delVarPhoto(it) {
+  delete it.image;
+  if (S.photos.some(x => x.id === vPhotoId(it))) { S.photos = S.photos.filter(x => x.id !== vPhotoId(it)); await dbDel("photos", vPhotoId(it)); }
+}
+// earlier versions kept variation photos inside the exercise: move them out (once per phone; same ids everywhere)
+async function migrateVarPhotos() {
+  for (const ex of S.ex.values()) {
+    let ch = false;
+    for (const it of vList(ex)) if (it.image) { await setVarPhoto(it, it.image); ch = true; }
+    if (ch) await saveEx(ex);
+  }
 }
 const saveEx = e => { S.ex.set(e.id, e); return dbPut("exercises", e); };
+/* ---- variations: the exercise itself is the first one (its photo + best); you add the rest,
+        each with its own best and its own photo (or the main photo if you add none) ---- */
+const vList = ex => ex.vars || [];
+const hasVariants = ex => vList(ex).length > 0;
+const mainLabel = ex => ex.mainLabel || "Main";
+// display order: the main one (photo + best of the exercise itself) sits at ex.mainPos among the others
+const vOrdered = ex => { const l = vList(ex).map(x => ({...x, ref: x})); const p = Math.max(0, Math.min(ex.mainPos || 0, l.length));
+  l.splice(p, 0, {id: null, name: mainLabel(ex), best: ex.best, image: null, main: true}); return l; };
+// id: a variation id, null = main, undefined = what you used last time
+function vResolve(ex, id) {
+  if (id === undefined) id = ex.lastV || null;
+  const cur = vList(ex).find(x => x.id === id) || null;
+  return {cur, image: cur ? vImg(cur) : null, best: cur ? cur.best || null : ex.best,
+    notes: cur ? cur.notes || "" : ex.notes || "", videos: cur ? cur.videos || [] : ex.videos || [],
+    label: hasVariants(ex) ? (cur ? cur.name : mainLabel(ex)) : (ex.mainLabel || "")};
+}
+const vLabelOf = (ex, en) => hasVariants(ex) || en.vv ? (en.vv ? (vList(ex).find(x => x.id === en.vv)?.name || "") : mainLabel(ex)) : "";
+const vBestText = (ex, v) => v.best ? bestText(v.best) : "none yet";
+// one row of buttons, only when there is something to choose
+function variantPicker(ex, v, onPick) {
+  if (!hasVariants(ex)) return null;
+  const chip = (id, name, best) => h("button", {class: "chip" + ((v.cur ? v.cur.id : null) === id ? " on" : ""), onclick: () => onPick(id)},
+    name, best ? h("small", {class: "tb"}, " " + toU(best.weight)) : null);
+  return h("div", {class: "vpick"}, h("div", {class: "chips scroll"}, vOrdered(ex).map(x => chip(x.id, x.name, x.best))));
+}
+function askText(title, placeholder, initial, done, btn) {
+  const inp = h("input", {class: "inp", placeholder, value: initial || "", style: "margin:12px 0", maxlength: 32});
+  const ok = () => { const v = inp.value.trim().replace(/\s+/g, " "); if (!v) return; close(); done(v[0].toUpperCase() + v.slice(1)); };
+  inp.onkeydown = e => { if (e.key === "Enter") ok(); };
+  const close = openSheet(title, [inp], [h("button", {class: "ghost", onclick: () => close()}, "Cancel"), h("button", {class: "btn", onclick: ok}, btn || (initial ? "Save" : "Add"))]);
+  setTimeout(() => inp.focus(), 50);
+}
+function pickPhoto(done) {
+  const f = h("input", {type: "file", accept: "image/*", style: "display:none", onchange: async () => {
+    const file = f.files[0]; f.remove(); if (!file) return;
+    try { done(await blobToDataURL(await compressImage(file, 900, 0.78))); } catch (_) { toast("Couldn't read that photo"); }
+  }});
+  document.body.append(f); f.click();
+}
 const saveTpl = t => { const i = S.templates.findIndex(x => x.id === t.id); i < 0 ? S.templates.push(t) : (S.templates[i] = t); return dbPut("templates", t); };
 const saveSession = s => { const i = S.sessions.findIndex(x => x.id === s.id); i < 0 ? S.sessions.push(s) : (S.sessions[i] = s); return dbPut("sessions", s); };
 
@@ -712,6 +813,44 @@ function nestOptional(t) {
   t.sections = [...rest, parent, ...loose];
   return true;
 }
+// old workouts: exercises tagged optional were moved into the Optional panel; put them back in their section
+async function migrateOptInPlace() {
+  if (await dbGet("meta", "opt_in_place_v1")) return;
+  for (const s of S.sessions) {
+    const tp = S.templates.find(t => t.id === s.templateId);
+    let ch = false;
+    s.entries.forEach(e => {
+      if (!e.optional || e.parent || /^optional$/i.test(String(e.section).trim())) return;
+      const realSec = (tp && tp.sections.some(x => x.name === e.section && !x.optional && !x.parentId)) || s.entries.some(o => !o.optional && o.section === e.section);
+      if (realSec) { e.optional = false; e.tag = true; ch = true; }
+    });
+    if (ch) await saveSession(s);
+  }
+  await dbPut("meta", {key: "opt_in_place_v1", v: 1});
+}
+async function migrateVariations() {
+  if (await dbGet("meta", "variations_v1")) return;
+  for (const ex of S.ex.values()) {
+    let ch = false;
+    if (ex.opts) {   // from the short-lived types + machines version
+      const all = [...(ex.opts.types || []), ...(ex.opts.machines || [])].map(x => ({id: x.id, name: x.name, image: x.image || null, best: x.best || null}));
+      if (all.length) { const first = all.shift(); ex.mainLabel = first.name; if (first.image && !ex.image) ex.image = dataURLtoBlob(first.image);
+        if (first.best && (!ex.best || first.best.weight > ex.best.weight)) ex.best = first.best;
+        ex.vars = all; if (!all.length) delete ex.vars; }
+      delete ex.opts; delete ex.lastV; ch = true;
+    } else {
+      const m = ex.name.match(/^(.*?)\s*\(([^()]*\/[^()]*)\)\s*$/);
+      const parts = m ? m[2].split("/").map(x => x.trim()).filter(Boolean) : [];
+      if (parts.length >= 2 && !hasVariants(ex)) {
+        const cap = n => n[0].toUpperCase() + n.slice(1);
+        ex.name = m[1].trim(); ex.mainLabel = cap(parts[0]);
+        ex.vars = parts.slice(1).map(n => ({id: uid(), name: cap(n), image: null, best: null})); ch = true;
+      }
+    }
+    if (ch) await saveEx(ex);
+  }
+  await dbPut("meta", {key: "variations_v1", v: 1});
+}
 async function migrateNesting() {
   if (await dbGet("meta", "nest_optional_v1")) return;
   for (const t of S.templates) if (nestOptional(t)) await saveTpl(t);
@@ -725,10 +864,10 @@ async function importPack2() {
   // 1) exercises: update the matching existing one, or create it
   for (const p of PACK2.exercises) {
     let e = null;
-    for (const nm of [...p.match, p.name]) { e = [...S.ex.values()].find(x => low(x.name) === low(nm) && !Object.values(ids).includes(x.id)); if (e) break; }
+    for (const nm of [...p.match, p.name]) { e = [...S.ex.values()].find(x => (low(x.name) === low(nm) || (hasVariants(x) && low(nm).startsWith(low(x.name) + " ("))) && !Object.values(ids).includes(x.id)); if (e) break; }
     if (!e) e = {id: uid(), defaultSets: 3, createdAt: Date.now(), videos: [], best: null, image: null, muscleImage: null};
     const oldNote = (e.notes || "").trim();
-    e.name = p.name; e.primary = p.primary; e.secondary = p.secondary; e.parts = p.parts;
+    if (!hasVariants(e)) e.name = p.name; e.primary = p.primary; e.secondary = p.secondary; e.parts = p.parts;
     e.mainText = p.mainText; e.secondaryText = p.secondaryText;
     e.notes = p.notes + (oldNote && !oldNote.startsWith("•") && !oldNote.startsWith("Set the muscles") ? "\n\n" + oldNote : "");
     if (p.image && !e.imageDeleted) e.image = await dec(p.image);
@@ -791,7 +930,8 @@ function exHistory(exId) {
   for (const s of [...sortedSessions()].reverse()) {
     for (const en of s.entries.filter(e => e.exerciseId === exId)) {
       const sets = en.sets.filter(logged);
-      if (sets.length) out.push({date: s.date, sets, max: Math.max(...sets.map(x => num(x.w) || 0))});
+      const ex = S.ex.get(exId);
+      if (sets.length) out.push({date: s.date, sets, max: Math.max(...sets.map(x => num(x.w) || 0)), vkey: en.vv || "main"});
     }
   }
   return out;
@@ -887,17 +1027,25 @@ function secNav(items, color) {
     h("button", {class: "snchip" + (it.opt ? " opt" : ""), "data-t": it.id, style: it.color ? `--c:${it.color}` : null, onclick: () => {
       const el = document.getElementById(it.id); if (!el) return;
       const off = (document.querySelector(".topwrap")?.offsetHeight || 0) + 8;
+      pinUntil = Date.now() + 1000; mark(it.id);   // highlight what you tapped, even if the page can't scroll that far
       scrollTo({top: el.getBoundingClientRect().top + scrollY - off, behavior: "smooth"});
     }}, it.label)));
-  let last = null;
-  scrollHook = () => {
-    const off = (document.querySelector(".topwrap")?.offsetHeight || 0) + 24;
-    let cur = items[0] && items[0].id;
-    for (const it of items) { const el = document.getElementById(it.id); if (el && el.getBoundingClientRect().top - off <= 0) cur = it.id; }
+  let last = null, pinUntil = 0;
+  const mark = cur => {
     if (cur === last) return; last = cur;
     bar.querySelectorAll(".snchip").forEach(c => c.classList.toggle("on", c.dataset.t === cur));
     const a = bar.querySelector(".snchip.on");
     if (a) bar.scrollTo({left: a.offsetLeft - bar.clientWidth / 2 + a.offsetWidth / 2, behavior: "smooth"});
+  };
+  scrollHook = () => {
+    if (Date.now() < pinUntil) return;
+    const off = (document.querySelector(".topwrap")?.offsetHeight || 0) + 24;
+    let cur = items[0] && items[0].id;
+    for (const it of items) { const el = document.getElementById(it.id); if (el && el.getBoundingClientRect().top - off <= 0) cur = it.id; }
+    // at the very bottom: the last section on screen counts (short last sections can't reach the top)
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4)
+      for (const it of items) { const el = document.getElementById(it.id); if (el && el.getBoundingClientRect().top < innerHeight - 80) cur = it.id; }
+    mark(cur);
   };
   setTimeout(scrollHook, 30);
   return bar;
@@ -989,9 +1137,11 @@ function navItems(blocks, opt) {
 function templateLayout(tp) {
   const tops = tp.sections.filter(sec => !sec.parentId || !tp.sections.some(p => p.id === sec.parentId && !p.parentId));
   const kids = p => tp.sections.filter(sec => sec.parentId === p.id && sec !== p);
-  const optOf = (sec, parent, id) => sec.optional || (parent && parent.optional) || (sec.optionalIds || []).includes(id);
+  // only an optional SECTION goes to the Optional panel; an exercise tagged optional stays where you put it
+  const optOf = (sec, parent) => !!(sec.optional || (parent && parent.optional));
   const exs = (sec, parent, wantOpt) => { const om = tplOrMap(sec);
-    return sec.exerciseIds.filter(id => optOf(sec, parent, id) === wantOpt && S.ex.has(id)).map(id => ({ex: S.ex.get(id), sec, or: om.get(id) ? tp.id + "|" + om.get(id) : null})); };
+    if (optOf(sec, parent) !== wantOpt) return [];
+    return sec.exerciseIds.filter(id => S.ex.has(id)).map(id => ({ex: S.ex.get(id), sec, opt: (sec.optionalIds || []).includes(id), or: om.get(id) ? tp.id + "|" + om.get(id) : null})); };
   const blocks = [], optSubs = [];
   const pushOpt = (name, list) => { if (!list.length) return; const g = optSubs.find(x => x.name === name); g ? g.items.push(...list) : optSubs.push({name, items: list}); };
   tops.forEach((top, i) => {
@@ -1045,7 +1195,7 @@ function optionalBlock(color, count, subs) {
 }
 function progressBar(s) {
   const units = list => orUnits(list, e => e.or ? [e.or, e.section, e.parent || ""].join("|") : null).map(u => u.one ? [u.one] : u.items);
-  const main = units(s.entries.filter(e => !e.optional)), opt = units(s.entries.filter(e => e.optional));
+  const main = units(s.entries.filter(e => !e.optional && !e.tag)), opt = units(s.entries.filter(e => e.optional || e.tag));
   const isDone = g => g.some(e => e.sets.some(logged));
   const done = main.filter(isDone).length, optDone = opt.filter(isDone).length;
   const pct = main.length ? Math.round(done / main.length * 100) : 0;
@@ -1113,7 +1263,8 @@ async function startSession(tplId, date) {
     const e = S.ex.get(id); if (!e) continue;
     const par = sec.parentId ? tp.sections.find(p => p.id === sec.parentId) : null;
     s.entries.push({exerciseId: id, section: sec.name, ...(par ? {parent: par.name} : {}),
-      optional: !!(sec.optional || (par && par.optional) || (sec.optionalIds || []).includes(id)), ...(om.get(id) ? {or: om.get(id)} : {}),
+      optional: !!(sec.optional || (par && par.optional)), ...(!(sec.optional || (par && par.optional)) && (sec.optionalIds || []).includes(id) ? {tag: true} : {}),
+      ...(om.get(id) ? {or: om.get(id)} : {}),
       sets: Array.from({length: e.defaultSets || 3}, () => ({w: "", r: "", done: false}))});
   } }
   await saveSession(s); go("session", {id: s.id});
@@ -1197,6 +1348,9 @@ function chooseSection(s) {
 function entryCard(s, en, save, idx) {
   const ex = S.ex.get(en.exerciseId); if (!ex) return null;
   const last = lastSets(ex.id, s.id);
+  const v = vResolve(ex, en.vv);
+  if (hasVariants(ex) && en.vv === undefined) en.vv = v.cur ? v.cur.id : null;
+  const vb = v.best;
   const LBf = 2.20462;
   const inU = (kg, u) => Math.round((u === "lbs" ? kg * LBf : kg) * 10) / 10;
   const disp = (w, u) => (w === "" || w === null || w === undefined) ? "" : String(inU(num(w), u));
@@ -1206,8 +1360,8 @@ function entryCard(s, en, save, idx) {
     box.append(h("div", {class: "set hdr"}, h("span", {}, "SET"), h("span", {}, "WEIGHT"), h("span", {}, "UNIT"), h("span", {}, "REPS"), h("span", {})));
     en.sets.forEach((st, i) => {
       const u = st.u || "kg";
-      const pl = ex.best ? {w: String(ex.best.weight), r: ex.best.reps ? String(ex.best.reps) : ""} : null;
-      const phW = pl && pl.w !== "" ? disp(pl.w, u) : (ex.best ? String(inU(ex.best.weight, u)) : "");
+      const pl = vb ? {w: String(vb.weight), r: vb.reps ? String(vb.reps) : ""} : null;
+      const phW = pl && pl.w !== "" ? disp(pl.w, u) : "";
       box.append(h("div", {class: "set"},
         h("span", {class: "n"}, i + 1),
         h("input", {inputmode: "decimal", value: disp(st.w, u), placeholder: phW, oninput: e => {
@@ -1226,13 +1380,14 @@ function entryCard(s, en, save, idx) {
     });
   };
   draw();
-  const card = h("div", {class: "card ex" + (en.optional ? " optional" : "") + (en.sets.some(logged) ? " exdone" : ""),
+  const card = h("div", {class: "card ex" + (en.optional || en.tag ? " optional" : "") + (en.sets.some(logged) ? " exdone" : ""),
       oninput: () => card.classList.toggle("exdone", en.sets.some(logged))},
-    exHeader(ex, idx, en.optional),
-    exMedia(ex),
-    formTips(ex),
+    exHeader(ex, idx, en.optional || en.tag),
+    variantPicker(ex, v, async id => { en.vv = id; ex.lastV = id; save(); await saveEx(ex); render(); }),
+    exMedia(ex, v),
+    formTips(ex, v),
     h("div", {class: "pills"},
-      h("span", {class: "pill best"}, "🏆 Best  ", h("b", {}, ex.best ? bestText(ex.best) : "none yet")),
+      h("span", {class: "pill best"}, "🏆 Best" + (v.label ? ` · ${v.label}` : "") + "  ", h("b", {}, vBestText(ex, v))),
       null),
     box,
     h("div", {class: "row"},
@@ -1250,13 +1405,15 @@ async function finishSession(s) {
   for (const en of s.entries) {
     const ex = S.ex.get(en.exerciseId); if (!ex) continue;
     let changed = false;
+    const cur = en.vv ? vList(ex).find(x => x.id === en.vv) : null;   // the variation you used (none = main)
+    const better = (b, w, r) => !b || w > b.weight || (w === b.weight && r > (b.reps || 0));
     for (const st of en.sets) {
       const w = num(st.w), r = num(st.r);
       if (w === null || !r) continue;
-      const b = ex.best;
-      if (!b || w > b.weight || (w === b.weight && r > (b.reps || 0))) { ex.best = {weight: w, reps: r, date: s.date}; changed = true; }
+      if (cur) { if (better(cur.best, w, r)) { cur.best = {weight: w, reps: r, date: s.date}; changed = true; } }
+      else if (better(ex.best, w, r)) { ex.best = {weight: w, reps: r, date: s.date}; changed = true; }
     }
-    if (changed) { prs.push(ex.name); await saveEx(ex); }
+    if (changed) { prs.push(ex.name + (hasVariants(ex) ? ` (${cur ? cur.name : mainLabel(ex)})` : "")); await saveEx(ex); }
   }
   await saveSession(s);
   toast(prs.length ? "🏆 New best: " + prs.join(", ") : "Workout saved 💪");
@@ -1426,14 +1583,15 @@ SCREENS.template = ({id}) => {
   const tp = S.templates.find(t => t.id === id);
   if (!tp) return screen("Template not found", {back: true});
   const {blocks, opt} = templateLayout(tp);
-  const total = blocks.reduce((n, b) => n + b.own.length + b.subs.reduce((a, x) => a + x.items.length, 0), 0);
-  const optN = opt.subs.reduce((a, x) => a + x.items.length, 0);
+  const inSecs = blocks.flatMap(b => [...b.own, ...b.subs.flatMap(x => x.items)]);
+  const total = inSecs.filter(i => !i.opt).length;
+  const optN = opt.subs.reduce((a, x) => a + x.items.length, 0) + inSecs.filter(i => i.opt).length;
   return screen(tp.name, {back: true, sub: `${total} exercises${optN ? ` + ${optN} optional` : ""}`, bar: secNav(navItems(blocks, opt), tp.color),
       right: h("button", {class: "icon", onclick: () => editTemplate(tp.id)}, "✎")},
     h("div", {class: "row"},
       h("button", {class: "btn grow", style: `background:linear-gradient(135deg,${tp.color},#5b8cff)`, onclick: () => startSession(tp.id, ymd(new Date()))}, "▶  Start workout today"),
       h("button", {class: "ghost", onclick: () => editTemplate(tp.id)}, "⇅  Edit / rearrange")),
-    renderLayout(blocks, opt, tp.color, (it, isOpt, n) => tplExCard(it.ex, isOpt, n, tp, it), {orKey: it => it.or, nameOf: it => it.ex.name}),
+    renderLayout(blocks, opt, tp.color, (it, isOpt, n) => tplExCard(it.ex, isOpt || it.opt, n, tp, it), {orKey: it => it.or, nameOf: it => it.ex.name}),
     h("div", {class: "row", style: "margin-top:24px"},
       h("button", {class: "ghost", onclick: () => editTemplate(tp.id)}, "Edit"),
       h("button", {class: "ghost", onclick: async () => {
@@ -1468,26 +1626,29 @@ function machinePic(ex, cls, imgCls) {
   tile.onclick = () => tile.classList.toggle("ov-on");
   return tile;
 }
-function exMedia(ex) {
+function exMedia(ex, v) {
   const open = () => go("exercise", {id: ex.id});
   const all = [...ex.primary, ...ex.secondary], vs = new Set(all.map(m => MUSCLES[m].view));
   const views = !all.length || (vs.has("front") && vs.has("back")) ? ["front", "back"] : vs.has("back") ? ["back"] : ["front"];
   const tiles = [];
-  if (ex.image) tiles.push(h("div", {class: "mtile white", onclick: open}, h("img", {src: blobURL(ex.image), alt: "Machine"}), h("span", {}, "Machine")));
+  if (v && v.image) tiles.push(h("div", {class: "mtile white", onclick: open}, h("img", {src: v.image, alt: v.label}), h("span", {}, v.label)));
+  else if (ex.image) tiles.push(h("div", {class: "mtile white", onclick: open}, h("img", {src: blobURL(ex.image), alt: "Machine"}), h("span", {}, v && v.label ? v.label : "Machine")));
   tiles.push(h("div", {class: "mtile", onclick: open}, h("div", {class: "maps2", html: views.map(v => bodySVG(v, exFill(ex))).join("")}), h("span", {}, "Muscles")));
   return [
     h("div", {class: "mrow" + (tiles.length === 1 ? " one" : "")}, tiles),
-    ex.videos.length ? h("div", {class: "lchips"}, ex.videos.map(v => linkChip(v, ex))) : null
+    (v ? v.videos : ex.videos).length ? h("div", {class: "lchips"}, (v ? v.videos : ex.videos).map(x => linkChip(x, ex))) : null
   ];
 }
 function tplExCard(ex, optional, idx, tp, it) {
+  const v = vResolve(ex);
   return h("div", {class: "card"},
     exHeader(ex, idx, optional),
-    exMedia(ex),
+    variantPicker(ex, v, async id => { ex.lastV = id; await saveEx(ex); render(); }),
+    exMedia(ex, v),
     h("div", {class: "pills"},
-      h("span", {class: "pill best"}, "🏆 Best  ", h("b", {}, ex.best ? bestText(ex.best) : "none yet")),
+      h("span", {class: "pill best"}, "🏆 Best" + (v.label ? ` · ${v.label}` : "") + "  ", h("b", {}, vBestText(ex, v))),
       h("span", {class: "pill"}, "Sets  ", h("b", {}, ex.defaultSets || 3))),
-    formTips(ex),
+    formTips(ex, v),
     tp && it ? h("div", {class: "row", style: "margin-top:10px"},
       h("button", {class: "ghost sm", title: "Add an alternative (e.g. Cable OR Dumbbell)", onclick: () => pickExercise(alt => addTplOr(tp, it.sec, ex.id, alt))}, "+ OR"),
       it.or ? h("button", {class: "ghost sm", style: "margin-left:auto", onclick: async () => {
@@ -1497,8 +1658,33 @@ function tplExCard(ex, optional, idx, tp, it) {
         await saveTpl(tp); render();
       }}, "Remove") : null) : null);
 }
-function formTips(ex) {
-  return ex.notes ? h("details", {class: "tips"}, h("summary", {}, "📋  Form tips"), h("div", {class: "tnotes"}, linkify(ex.notes))) : null;
+function formTips(ex, v) {
+  const notes = v ? v.notes : ex.notes;
+  return notes ? h("details", {class: "tips"}, h("summary", {}, "📋  Form tips" + (v && v.label && hasVariants(ex) ? ` · ${v.label}` : "")), h("div", {class: "tnotes"}, linkify(notes))) : null;
+}
+// edit one variation's form tips + video links (the first one = the exercise's own tips and videos)
+function editVarInfo(ex, it) {
+  const isMain = !it;
+  const notes = h("textarea", {class: "inp", rows: 7, placeholder: "Form tips for this one: setup, cues, mistakes to avoid…", style: "margin-top:12px;resize:vertical"});
+  notes.value = isMain ? ex.notes || "" : it.notes || "";
+  let vids = (isMain ? ex.videos || [] : it.videos || []).slice();
+  const list = h("div"), url = h("input", {class: "inp", placeholder: "Paste a YouTube / TikTok / any link", inputmode: "url"});
+  const draw = () => { list.innerHTML = ""; vids.forEach((v, i) => list.append(h("div", {class: "vitem"},
+    h("span", {class: "grow", style: "min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px"}, v.type === "file" ? "🎞  Video file (from Edit)" : (/tiktok\.com/i.test(v.url) ? "♪ " : ytId(v.url) ? "▶ " : "🔗 ") + v.url),
+    v.type === "file" ? null : h("button", {class: "mbtn danger", onclick: () => { vids.splice(i, 1); draw(); }}, "✕")))); };
+  const addUrl = () => { const u = url.value.trim(); if (!u) return; vids.push({type: "link", url: /^https?:\/\//i.test(u) ? u : "https://" + u}); url.value = ""; draw(); };
+  url.onkeydown = e => { if (e.key === "Enter") addUrl(); };
+  draw();
+  const close = openSheet(`${isMain ? mainLabel(ex) : it.name}: tips & videos`, [
+    h("b", {style: "display:block;margin-top:6px"}, "📋 Form tips"), notes,
+    h("b", {style: "display:block;margin-top:14px"}, "🎬 Videos"), list,
+    h("div", {class: "bwform", style: "grid-template-columns:1fr auto"}, url, h("button", {class: "ghost", onclick: addUrl}, "+ Add"))
+  ], [h("button", {class: "ghost", onclick: () => close()}, "Cancel"), h("button", {class: "btn", onclick: async () => {
+    addUrl();
+    if (isMain) { ex.notes = notes.value.trim(); ex.videos = vids; }
+    else { it.notes = notes.value.trim(); it.videos = vids.filter(v => v.type !== "file"); if (!it.notes) delete it.notes; if (!it.videos.length) delete it.videos; }
+    await saveEx(ex); close(); render(); toast("Saved");
+  }}, "Save")]);
 }
 
 function editTemplate(id) {
@@ -1600,13 +1786,68 @@ SCREENS.exercises = () => {
     chips, list);
 };
 
+let HISTF = {};   // progress filter per exercise (variation)
+function variantsCard(ex) {
+  const list = vList(ex).slice();
+  const commit = async () => { ex.vars = list; if (!list.length) delete ex.vars;
+    ex.mainPos = Math.max(0, Math.min(ex.mainPos || 0, list.length)); if (!ex.mainPos) delete ex.mainPos;
+    if (ex.lastV && !list.some(x => x.id === ex.lastV)) ex.lastV = null; await saveEx(ex); render(); };
+  const photo = it => {
+    const img = vImg(it);
+    if (!img) return pickPhoto(async url => { await setVarPhoto(it, url); await commit(); });
+    const close = openSheet(it.name + " photo", h("img", {src: img, style: "width:100%;max-height:300px;object-fit:contain;background:#fff;border-radius:14px;margin-top:12px"}), [
+      h("button", {class: "ghost danger", onclick: async () => { close(); await delVarPhoto(it); await commit(); }}, "Use main photo"),
+      h("button", {class: "btn", onclick: () => { close(); pickPhoto(async url => { await setVarPhoto(it, url); await commit(); }); }}, "Change photo")]);
+  };
+  const mainImg = ex.image ? blobURL(ex.image) : null;
+  const thumbEl = (src, own, onclick) => h("div", {class: "vth" + (src ? "" : " empty") + (src && !own ? " inherited" : ""), onclick},
+    src ? h("img", {src, alt: ""}) : "📷", src && !own ? h("span", {class: "vcam"}, "📷") : null);
+  const ord = vOrdered(ex);
+  // move one up/down: the order is the list of others with the main slotted in at mainPos
+  const move = async (i, d) => {
+    const j = i + d; if (j < 0 || j >= ord.length) return;
+    const o2 = ord.slice(); [o2[i], o2[j]] = [o2[j], o2[i]];
+    ex.mainPos = o2.findIndex(x => x.main);
+    list.splice(0, list.length, ...o2.filter(x => !x.main).map(x => x.ref)); await commit();
+  };
+  return h("div", {class: "card"},
+    h("span", {class: "cap", style: "margin-top:0"}, "Variations"),
+    ord.map((it, i) => h("div", {class: "vitem"},
+      it.main ? thumbEl(mainImg, true, () => editExercise(ex.id)) : thumbEl(vImg(it.ref) || mainImg, !!vImg(it.ref), () => photo(it.ref)),
+      h("div", {class: "grow", style: "min-width:0"}, h("b", {}, it.name, it.main && list.length ? h("small", {class: "typetag"}, "first photo") : null),
+        h("small", {class: "muted", style: "display:block"}, it.best ? "🏆 " + bestText(it.best) : "No best yet"),
+        (() => { const n = it.main ? ex.notes : it.ref.notes, vc = ((it.main ? ex.videos : it.ref.videos) || []).length;
+          return h("button", {class: "vinfo", onclick: () => editVarInfo(ex, it.main ? null : it.ref)}, n ? "📋 tips" : "📋 add tips", " · ", vc ? `🎬 ${vc} video${vc > 1 ? "s" : ""}` : "🎬 add video"); })()),
+      ord.length > 1 ? h("div", {class: "vord"},
+        h("button", {class: "mbtn", disabled: i === 0, title: "Move up", onclick: () => move(i, -1)}, "↑"),
+        h("button", {class: "mbtn", disabled: i === ord.length - 1, title: "Move down", onclick: () => move(i, 1)}, "↓")) : null,
+      h("button", {class: "mbtn", title: "Rename", onclick: () => askText("Name", "e.g. Machine 1, Cable, Hammer Strength", it.main ? ex.mainLabel || "" : it.name, async n => {
+        if (it.main) ex.mainLabel = n; else it.ref.name = n; await commit(); }, "Save")}, "✎"),
+      it.main ? null : h("button", {class: "mbtn danger", title: "Delete", onclick: async () => {
+        if (!(await ask(`Delete "${it.name}"${it.best ? " and its best" : ""}? Past workouts stay.`, "Delete"))) return;
+        list.splice(list.indexOf(it.ref), 1); await delVarPhoto(it.ref); await commit();
+      }}, "✕"))),
+    !list.length ? h("div", {class: "muted", style: "font-size:12.5px;line-height:1.5;margin:6px 0 2px"},
+      "Give it a name (e.g. Machine 1) with ✎. Another machine or other equipment for the same exercise? Add it: each gets its own best, and its own photo (or this one's photo).") : null,
+    h("button", {class: "ghost sm", style: "margin-top:10px", onclick: () => askText("New variation", "e.g. Machine 2, Cable, Dumbbell", "", async n => {
+      list.push({id: uid(), name: n, best: null}); await commit(); toast(`Added ${n}. Tap its photo to give it its own`);
+    })}, "+ Add variation"));
+}
 SCREENS.exercise = ({id}) => {
   const ex = S.ex.get(id);
   if (!ex) return screen("Exercise not found", {back: true});
-  const hist = exHistory(ex.id);
+  const histAll = exHistory(ex.id);
+  // filter by variation id: renaming a variation keeps its history; names are looked up now
+  const vName = k => k === "main" ? mainLabel(ex) : (vList(ex).find(x => x.id === k)?.name || "Deleted variation");
+  const keys = hasVariants(ex) || histAll.some(r => r.vkey !== "main") ? [...new Set(histAll.map(r => r.vkey))] : [];
+  const labels = keys.length > 1 || (keys.length === 1 && hasVariants(ex)) ? keys : [];
+  if (HISTF[ex.id] && !labels.includes(HISTF[ex.id])) delete HISTF[ex.id];
+  const hist = HISTF[ex.id] ? histAll.filter(r => r.vkey === HISTF[ex.id]) : histAll;
+  const v = vResolve(ex);
   const inTpl = S.templates.filter(t => t.sections.some(s => s.exerciseIds.includes(ex.id)));
   return screen(ex.name, {back: true, right: h("button", {class: "icon", onclick: () => editExercise(ex.id)}, "✎")},
     ex.image ? h("div", {class: "card", style: "padding:8px"}, h("span", {class: "cap"}, "Machine · tap to delete"), machinePic(ex, "heroWrap", "hero")) : null,
+    variantsCard(ex),
     h("div", {class: "card"},
       h("span", {class: "cap", style: "margin-top:0"}, "Muscles worked"),
       h("div", {class: "maps"}, mapFor(ex, "front"), mapFor(ex, "back")),
@@ -1618,21 +1859,28 @@ SCREENS.exercise = ({id}) => {
       h("div", {}, h("span", {}, "Default sets"), h("b", {}, ex.defaultSets || 3)),
       partsText(ex) ? h("div", {}, h("span", {}, "Muscle parts"), h("b", {}, partsText(ex))) : null,
       inTpl.length ? h("div", {}, h("span", {}, "In templates"), h("b", {}, inTpl.map(t => t.name).join(", "))) : null),
-    ex.notes ? [h("div", {class: "sec"}, "Notes & technique"), h("div", {class: "card pre"}, linkify(ex.notes))] : null,
-    h("div", {class: "sec"}, "Videos"),
-    ex.videos.length ? ex.videos.map(videoEl) : h("div", {class: "muted", style: "font-size:13px"}, "No videos yet. Add a YouTube link or a video file in Edit."),
+    hasVariants(ex) ? h("div", {class: "sec"}, "Tips & videos for") : null,
+    variantPicker(ex, v, async id => { ex.lastV = id; await saveEx(ex); render(); }),
+    h("div", {class: "sec row", style: "justify-content:space-between"}, h("span", {}, "Notes & technique" + (v.label && hasVariants(ex) ? ` · ${v.label}` : "")),
+      h("button", {class: "ghost sm", onclick: () => editVarInfo(ex, v.cur)}, "✎ Edit tips & videos")),
+    v.notes ? h("div", {class: "card pre"}, linkify(v.notes)) : h("div", {class: "muted", style: "font-size:13px"}, "No form tips yet for this one."),
+    h("div", {class: "sec"}, "Videos" + (v.label && hasVariants(ex) ? ` · ${v.label}` : "")),
+    v.videos.length ? v.videos.map(videoEl) : h("div", {class: "muted", style: "font-size:13px"}, "No videos yet. Add a link with ✎ Edit tips & videos."),
     h("div", {class: "sec"}, "Progress"),
+    labels.length ? h("div", {class: "chips scroll", style: "margin-bottom:10px"},
+      [null, ...labels].map(l => h("button", {class: "chip" + ((HISTF[ex.id] || null) === l ? " on" : ""), onclick: () => { if (l) HISTF[ex.id] = l; else delete HISTF[ex.id]; render(); }}, l ? vName(l) : "All"))) : null,
     hist.length ? h("div", {class: "card"}, h("div", {class: "row", style: "justify-content:space-between;margin-bottom:4px"},
         h("b", {}, "Heaviest set per workout"), h("small", {class: "muted"}, UNIT + (hist.length > 12 ? " · last 12" : ""))), spark(hist),
         h("small", {class: "muted"}, "🟡 = your best")) : null,
     hist.length ? [...hist].reverse().slice(0, 15).map(r => h("div", {class: "li", style: "cursor:default"},
-      h("div", {class: "grow"}, h("b", {}, fmtDate(r.date)), h("small", {class: "muted"}, r.sets.map(x => { const u = x.u || "kg", w = num(x.w); return `${w === null ? "–" : Math.round((u === "lbs" ? w * LB : w) * 10) / 10} ${u} × ${x.r}${x.n ? " (" + x.n + ")" : ""}`; }).join("  ·  ")))))
+      h("div", {class: "grow"}, h("b", {}, fmtDate(r.date), labels.length && !HISTF[ex.id] ? h("small", {class: "typetag"}, vName(r.vkey)) : null), h("small", {class: "muted", style: "display:block"}, r.sets.map(x => { const u = x.u || "kg", w = num(x.w); return `${w === null ? "–" : Math.round((u === "lbs" ? w * LB : w) * 10) / 10} ${u} × ${x.r}${x.n ? " (" + x.n + ")" : ""}`; }).join("  ·  ")))))
       : h("div", {class: "muted", style: "font-size:13px"}, "No logged sets yet."),
     h("div", {class: "row", style: "margin-top:20px"},
       h("button", {class: "ghost", onclick: () => editExercise(ex.id)}, "Edit"),
       h("button", {class: "ghost danger", onclick: async () => {
         if (!(await ask(`Delete "${ex.name}"? It will be removed from templates. Past logs stay.`, "Delete"))) return;
         for (const t of S.templates) { let ch = false; t.sections.forEach(s => { const n = s.exerciseIds.length; s.exerciseIds = s.exerciseIds.filter(x => x !== ex.id); ch = ch || n !== s.exerciseIds.length; }); if (ch) await saveTpl(t); }
+        for (const it of vList(ex)) await delVarPhoto(it);
         S.ex.delete(ex.id); await dbDel("exercises", ex.id); back();
       }}, "Delete")));
 };
@@ -1655,7 +1903,7 @@ function lineChart(pts, o = {}) {
   const pad = (mx - mn) * 0.12; mn = Math.max(0, mn - pad); mx = mx + pad;
   const X = i => L + (n === 1 ? (W - L - Rr) / 2 : i * (W - L - Rr) / (n - 1));
   const Y = v => T + (1 - (v - mn) / (mx - mn)) * (H - T - B);
-  const r1 = v => Math.round(v * 10) / 10;
+  const r0 = v => Math.round(v * 10) / 10, r1 = o.fmt ? (v => o.fmt(Math.round(v))) : r0;
   let g = "";
   for (let k = 0; k <= 3; k++) {                    // grid lines + weight axis
     const v = mn + (mx - mn) * k / 3, y = Y(v);
@@ -1845,16 +2093,32 @@ SCREENS.calendar = () => {
 let bodyView = "front", bodySel = null, bodyMode = "week", bodyAnchor = new Date();
 let BW = [];   // body weight log: [{date, w (kg), t (when entered)}], saved on the phone with the rest of the data
 let BWGONE = {};   // deleted readings: {date: when deleted}, so a delete also reaches your other phones
-async function loadBW() { const m = await dbGet("meta", "bodyweight"); BW = m ? m.entries : []; BWGONE = (m && m.gone) || {}; }
+// other personal tests, same storage + sync as body weight: [{date, w (value), t}]
+const LOGS = {pushups: {entries: [], gone: {}}, plank: {entries: [], gone: {}}};
+const LOG_KEYS = ["bodyweight", "pushups", "plank"];
+const logGet = k => k === "bodyweight" ? {entries: BW, gone: BWGONE} : LOGS[k];
+const logSet = (k, m) => { if (k === "bodyweight") { BW = m.entries; BWGONE = m.gone; } else LOGS[k] = {entries: m.entries, gone: m.gone, cfg: m.cfg || LOGS[k].cfg || null}; };
+async function saveLog(k) {
+  if (k === "bodyweight") return saveBW();
+  const L = LOGS[k]; L.entries.sort((a, b) => a.date.localeCompare(b.date));
+  await dbPut("meta", {key: k, entries: L.entries, gone: L.gone, ...(L.cfg ? {cfg: L.cfg} : {})});
+}
+const newerCfg = (a, b) => !a ? b || null : !b ? a : ((b.t || 0) > (a.t || 0) ? b : a);
+async function loadBW() {
+  const m = await dbGet("meta", "bodyweight"); BW = m ? m.entries : []; BWGONE = (m && m.gone) || {};
+  for (const k of ["pushups", "plank"]) { const x = await dbGet("meta", k); LOGS[k] = {entries: x ? x.entries : [], gone: (x && x.gone) || {}, cfg: (x && x.cfg) || null}; }
+}
 async function saveBW() {
   BW.sort((a, b) => a.date.localeCompare(b.date));
   await dbPut("meta", {key: "bodyweight", entries: BW, gone: BWGONE});
 }
 // two lists of readings → one: for each day the most recent action wins (a reading or its deletion)
+// one reading per day (and per push-up type): "2026-12-13" or "2026-12-13|Diamond"
+const lkey = x => x.type && x.type !== "Standard" ? x.date + "|" + x.type : x.date;
 function mergeBW(aE, aG, bE, bG) {
   const best = new Map();
   const offer = (date, t, entry) => { const c = best.get(date); if (!c || t > c.t || (t === c.t && entry && !c.entry)) best.set(date, {t, entry}); };
-  [...(aE || []), ...(bE || [])].forEach(x => offer(x.date, x.t || 0, x));
+  [...(aE || []), ...(bE || [])].forEach(x => offer(lkey(x), x.t || 0, x));
   [aG || {}, bG || {}].forEach(g => Object.entries(g).forEach(([d, t]) => offer(d, t, null)));
   const entries = [], gone = {};
   [...best.entries()].sort((x, y) => x[0].localeCompare(y[0])).forEach(([d, v]) => v.entry ? entries.push(v.entry) : (gone[d] = v.t));
@@ -1878,16 +2142,103 @@ function bodyWeightCard() {
     h("small", {class: "muted", style: "display:block;margin-top:2px"},
       last ? `Last recorded ${fmtDate(last.date)} · ${Math.round(last.w * LB * 10) / 10} lbs` : "No weight recorded yet."),
     h("div", {class: "bwform"}, inp, h("button", {class: "btn", onclick: save}, "Save"),
-      h("button", {class: "ghost", onclick: pastReadings, disabled: !BW.length}, "📋 Past readings")));
+      h("button", {class: "ghost", onclick: () => pastReadings("bodyweight"), disabled: !BW.length}, "📋 Past readings")));
+}
+// Personal tests (push-ups, plank): same as body weight, but higher is better, so they show your best
+const fmtSec = v => { v = Math.round(v); const m = Math.floor(v / 60), x = v % 60; return m ? `${m}:${String(x).padStart(2, "0")}` : `${x}s`; };
+const TESTS = {
+  pushups: {icon: "💪", title: "Push-ups", ask: "Max reps in one go", types: ["Standard", "Wide", "Diamond", "Incline", "Decline", "Knee", "Archer", "Clap"], fmt: v => `${v} reps`, short: v => String(v),
+    parse: t => { const n = Math.round(num(t)); return n >= 1 && n <= 1000 ? n : null; }, bad: "Type how many push-ups (e.g. 35)"},
+  plank: {icon: "🧱", title: "Plank", ask: "Time held: seconds or m:ss", fmt: fmtSec, short: fmtSec,
+    parse: t => { t = String(t).trim(); let v;
+      if (/^\d+:\d{1,2}$/.test(t)) { const [m, x] = t.split(":").map(Number); v = m * 60 + x; } else v = Math.round(num(t));
+      return v >= 1 && v <= 36000 ? v : null; }, bad: "Type the time, like 90 or 1:30"},
+};
+const typeOf = x => x.type || "Standard";
+// entries of one test, only of the chosen type (push-ups have types; plank doesn't)
+const testEntries = (k, type) => LOGS[k].entries.filter(x => !TESTS[k].types || !type || typeOf(x) === type);
+const testBest = (k, type) => testEntries(k, type).reduce((b, x) => !b || x.w > b.w ? x : b, null);
+const testCfg = k => LOGS[k].cfg || {extra: [], hidden: [], t: 0};
+// every type you can pick: built-in + yours + any you logged, minus the ones you removed
+const allTypes = k => { const T = TESTS[k]; if (!T.types) return null; const c = testCfg(k);
+  const logged = [...new Set(LOGS[k].entries.map(typeOf))].filter(t => !T.types.includes(t));
+  return [...new Set([...T.types, ...(c.extra || []), ...logged])]; };
+const testTypes = k => { const all = allTypes(k); if (!all) return null; const hid = testCfg(k).hidden || [];
+  const vis = all.filter(t => !hid.includes(t)); return vis.length ? vis : [all[0]]; };
+async function setTestCfg(k, f) { const c = JSON.parse(JSON.stringify(testCfg(k))); c.extra = c.extra || []; c.hidden = c.hidden || []; f(c); c.t = Date.now(); LOGS[k].cfg = c; await saveLog(k); }
+function editTypes(k, done) {
+  const body = h("div");
+  const draw = () => {
+    body.innerHTML = "";
+    const vis = testTypes(k), hid = allTypes(k).filter(t => !vis.includes(t));
+    body.append(h("div", {class: "hint", style: "margin-top:12px"}, "Remove the types you don't do. Your results are kept, and you can bring a type back anytime."),
+      ...vis.map(t => h("div", {class: "vitem"}, h("b", {class: "grow"}, t, testBest(k, t) ? h("small", {class: "muted"}, `  🏆 ${testBest(k, t).w}`) : null),
+        vis.length > 1 ? h("button", {class: "mbtn danger", title: "Remove", onclick: async () => {
+          await setTestCfg(k, c => { if (!TESTS[k].types.includes(t) && !LOGS[k].entries.some(x => typeOf(x) === t)) c.extra = c.extra.filter(x => x !== t); else c.hidden = [...new Set([...c.hidden, t])]; });
+          draw(); done();
+        }}, "✕") : null)),
+      hid.length ? h("div", {class: "vhead"}, h("b", {}, "Removed")) : null,
+      ...hid.map(t => h("div", {class: "vitem"}, h("span", {class: "grow muted"}, t),
+        h("button", {class: "ghost sm", onclick: async () => { await setTestCfg(k, c => { c.hidden = c.hidden.filter(x => x !== t); }); draw(); done(); }}, "↺ Bring back"))));
+  };
+  draw();
+  openSheet("Push-up types", body);
+}
+const TESTSEL = {};   // chosen type per test (remembered on this phone)
+const selType = k => { if (!TESTS[k].types) return null; if (!TESTSEL[k]) { try { TESTSEL[k] = localStorage.getItem("testType:" + k); } catch (_) {} }
+  return testTypes(k).includes(TESTSEL[k]) ? TESTSEL[k] : "Standard"; };
+const setType = (k, t) => { TESTSEL[k] = t; try { localStorage.setItem("testType:" + k, t); } catch (_) {} };
+function askTypeName(k, done) {
+  const inp = h("input", {class: "inp", placeholder: "e.g. Pike, Spiderman, One-arm", style: "margin:12px 0", maxlength: 24});
+  const add = async () => { const n = inp.value.trim().replace(/\s+/g, " "); if (!n) return;
+    const name = n[0].toUpperCase() + n.slice(1);
+    await setTestCfg(k, c => { if (!c.extra.includes(name)) c.extra.push(name); c.hidden = c.hidden.filter(x => x !== name); });
+    setType(k, name); close(); done(); };
+  inp.onkeydown = e => { if (e.key === "Enter") add(); };
+  const close = openSheet("New push-up type", [inp], [h("button", {class: "ghost", onclick: () => close()}, "Cancel"), h("button", {class: "btn", onclick: add}, "Add")]);
+  setTimeout(() => inp.focus(), 50);
+}
+function testCard(k) {
+  const T = TESTS[k], type = selType(k), E = testEntries(k, type), last = E[E.length - 1], best = testBest(k, type);
+  const label = type && type !== "Standard" ? `${type} ` : "";
+  const inp = h("input", {class: "inp", inputmode: k === "plank" ? "text" : "numeric", placeholder: type ? `Max ${type.toLowerCase()} push-ups` : T.ask});
+  let card;
+  const redraw = () => { const n = testCard(k); card.replaceWith(n); };
+  const save = async () => {
+    const v = T.parse(inp.value); if (v === null) { toast(T.bad); return; }
+    const d = ymd(new Date()), prevBest = testBest(k, type);
+    const x = {date: d, w: v, t: Date.now(), ...(type && type !== "Standard" ? {type} : {})};
+    LOGS[k].entries = LOGS[k].entries.filter(y => lkey(y) !== lkey(x)); LOGS[k].entries.push(x); delete LOGS[k].gone[lkey(x)];
+    await saveLog(k);
+    toast(!prevBest || v > prevBest.w ? `🏆 New ${label}best: ${T.fmt(v)}!` : `Saved ${label}${T.fmt(v)} for today`); render();
+  };
+  inp.onkeydown = e => { if (e.key === "Enter") save(); };
+  const types = testTypes(k);
+  card = h("div", {class: "card bwcard testcard"},
+    h("div", {class: "row", style: "justify-content:space-between"},
+      h("b", {style: "font-size:17px"}, `${T.icon}  ${T.title}`),
+      best ? h("span", {class: "bwlast best"}, "🏆 ", T.short(best.w)) : null),
+    types ? h("div", {class: "chips scroll typechips", style: "margin-top:10px"},
+      types.map(t => { const b = testBest(k, t);
+        return h("button", {class: "chip" + (t === type ? " on" : ""), onclick: () => { setType(k, t); redraw(); }}, t, b ? h("small", {class: "tb"}, ` ${b.w}`) : null); }),
+      h("button", {class: "chip addtype", onclick: () => askTypeName(k, redraw)}, "＋ Other"),
+      h("button", {class: "chip addtype", title: "Remove or bring back types", onclick: () => editTypes(k, () => render())}, "✎")) : null,
+    h("small", {class: "muted", style: "display:block;margin-top:6px"},
+      best ? `Your ${label}best: ${T.fmt(best.w)} (${fmtDate(best.date)})` + (last && last !== best ? ` · last ${T.fmt(last.w)} ${fmtDate(last.date)}` : "")
+        : type ? `No ${label}push-ups saved yet.` : "No result yet. Test yourself and save it."),
+    h("div", {class: "bwform"}, inp, h("button", {class: "btn", onclick: save}, "Save"),
+      h("button", {class: "ghost", onclick: () => pastReadings(k), disabled: !LOGS[k].entries.length}, "📋 Past results")));
+  return card;
 }
 // Pop-up with every reading and its date (newest first), the trend chart, and delete.
-function pastReadings() {
+function pastReadings(k = "bodyweight") {
+  if (TESTS[k]) return pastTests(k);
   const body = h("div");
   const draw = () => {
     body.innerHTML = "";
     if (!BW.length) { body.append(h("div", {class: "empty"}, "No readings yet.")); return; }
     const first = BW[0], last = BW[BW.length - 1], tot = Math.round((last.w - first.w) * 10) / 10;
-    body.append(
+    body.append(...[
       h("div", {class: "row", style: "justify-content:space-between;margin:12px 0 4px"},
         h("small", {class: "muted"}, `${BW.length} reading${BW.length === 1 ? "" : "s"} since ${fmtDate(first.date)}`),
         BW.length > 1 ? h("b", {class: tot > 0 ? "up" : tot < 0 ? "down" : "muted"}, `${tot > 0 ? "+" : ""}${tot} kg total`) : null),
@@ -1902,10 +2253,45 @@ function pastReadings() {
             if (!(await ask(`Delete ${x.w} kg on ${fmtDate(x.date)}?`, "Delete"))) return;
             BW = BW.filter(y => y !== x); BWGONE[x.date] = Date.now(); await saveBW(); draw(); render();
           }}, "✕"));
-      })));
+      }))].filter(x => x !== null && x !== false));
   };
   draw();
   openSheet("Past readings", body);
+}
+function pastTests(k) {
+  const T = TESTS[k], body = h("div");
+  let type = selType(k);   // null = all types
+  const draw = () => {
+    body.innerHTML = "";
+    const used = T.types ? testTypes(k).filter(t => LOGS[k].entries.some(x => typeOf(x) === t)) : null;
+    if (used) body.append(h("div", {class: "chips scroll typechips", style: "margin-top:12px"},
+      h("button", {class: "chip" + (type === null ? " on" : ""), onclick: () => { type = null; draw(); }}, "All"),
+      used.map(t => h("button", {class: "chip" + (t === type ? " on" : ""), onclick: () => { type = t; draw(); }}, t))));
+    const E = type ? testEntries(k, type) : LOGS[k].entries;
+    if (!E.length) { body.append(h("div", {class: "empty"}, type ? `No ${type.toLowerCase()} results yet.` : "No results yet.")); return; }
+    const best = testBest(k, type), first = E[0], showType = T.types && !type;
+    body.append(...[
+      h("div", {class: "row", style: "justify-content:space-between;margin:12px 0 4px"},
+        h("small", {class: "muted"}, `${E.length} result${E.length === 1 ? "" : "s"} since ${fmtDate(first.date)}`),
+        showType ? null : h("b", {class: "best"}, `🏆 ${T.fmt(best.w)}`)),
+      E.length >= 2 && !showType ? lineChart(E.slice(-12).map(x => ({date: x.date, v: x.w})), {fmt: T.short}) : null,
+      showType ? h("div", {class: "muted", style: "font-size:12.5px;margin:6px 0"}, "Pick a type to see its chart.") : null,
+      h("div", {class: "bwlist"}, [...E].reverse().map((x, i, arr) => {
+        const older = showType ? null : arr[i + 1], d = older ? x.w - older.w : null;
+        const tb = T.types ? testBest(k, typeOf(x)) : best;
+        return h("div", {class: "bwrow"},
+          h("span", {}, parseYmd(x.date).toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short", year: showType ? undefined : "numeric"}),
+            showType ? h("small", {class: "typetag"}, typeOf(x)) : null),
+          h("b", {}, (x === tb ? "🏆 " : "") + T.fmt(x.w)),
+          h("small", {class: d > 0 ? "up" : d < 0 ? "down" : "muted"}, d === null ? "" : d === 0 ? "=" : `${d > 0 ? "+" : "-"}${k === "plank" ? fmtSec(Math.abs(d)) : Math.abs(d)}`),
+          h("button", {class: "x", onclick: async () => {
+            if (!(await ask(`Delete ${x.type ? x.type + " " : ""}${T.fmt(x.w)} on ${fmtDate(x.date)}?`, "Delete"))) return;
+            LOGS[k].entries = LOGS[k].entries.filter(y => y !== x); LOGS[k].gone[lkey(x)] = Date.now(); await saveLog(k); draw(); render();
+          }}, "✕"));
+      }))].filter(x => x !== null && x !== false));
+  };
+  draw();
+  openSheet(`${T.title}: past results`, body);
 }
 
 // Small sheet to pick the period: Week / Month tabs + a list (with how many workouts each had)
@@ -1973,6 +2359,8 @@ SCREENS.body = () => {
       : h("div", {class: "legend"}, h("span", {}, h("i", {style: `background:${IDLE}`}), "Not trained"), h("span", {}, h("i", {style: "background:#6a3a8c"}), "Some"), h("span", {}, h("i", {style: "background:#ff4d6d"}), "A lot")),
     panel,
     bodyWeightCard(),
+    testCard("pushups"),
+    testCard("plank"),
     h("div", {class: "sec"}, `Sets per muscle · ${lab.title}`),
     h("div", {class: "card"}, rows.map(k => h("div", {class: "bar" + (bodySel === k ? " on" : ""), onclick: () => {
       bodySel = k; const v = MUSCLES[k].view; if (v !== "both") bodyView = v; render(); scrollTo(0, 0);
@@ -2025,7 +2413,7 @@ async function exportData() {
   const enc = b => b ? blobToDataURL(b) : null;
   const exercises = await Promise.all([...S.ex.values()].map(async e => ({...e, image: await enc(e.image), muscleImage: await enc(e.muscleImage),
     videos: await Promise.all(e.videos.map(async v => v.type === "file" ? {...v, blob: await enc(v.blob)} : v))})));
-  const blob = new Blob([JSON.stringify({app: "gymlog", version: 1, exportedAt: new Date().toISOString(), exercises, templates: S.templates, sessions: S.sessions, bodyweight: BW})], {type: "application/json"});
+  const blob = new Blob([JSON.stringify({app: "gymlog", version: 1, exportedAt: new Date().toISOString(), exercises, templates: S.templates, sessions: S.sessions, photos: S.photos, bodyweight: BW, pushups: LOGS.pushups.entries, plank: LOGS.plank.entries})], {type: "application/json"});
   const a = h("a", {href: URL.createObjectURL(blob), download: `gym-backup-${ymd(new Date())}.json`});
   document.body.append(a); a.click(); a.remove();
 }
@@ -2035,7 +2423,7 @@ async function importData(file) {
     if (data.app !== "gymlog") throw new Error("Not a Gym Log backup");
     if (!(await ask(`Import ${data.exercises.length} exercises, ${data.templates.length} templates and ${data.sessions.length} workouts? Current data will be replaced.`, "Import"))) return;
     const dec = async u => u ? dataURLtoBlob(u) : null;
-    for (const s of ["exercises", "templates", "sessions"]) await dbClear(s);
+    for (const s of ["exercises", "templates", "sessions", "photos"]) await dbClear(s);
     for (const e of data.exercises) {
       e.image = await dec(e.image); e.muscleImage = await dec(e.muscleImage);
       e.videos = await Promise.all((e.videos || []).map(async v => v.type === "file" ? {...v, blob: await dec(v.blob)} : v));
@@ -2043,14 +2431,16 @@ async function importData(file) {
     }
     for (const t of data.templates) await dbPut("templates", t);
     for (const s of data.sessions) await dbPut("sessions", s);
+    await dbClear("photos"); for (const ph of data.photos || []) await dbPut("photos", ph);
     if (Array.isArray(data.bodyweight)) { BW = data.bodyweight; BWGONE = {}; await saveBW(); }
+    for (const k of ["pushups", "plank"]) if (Array.isArray(data[k])) { LOGS[k] = {entries: data[k], gone: {}}; await saveLog(k); }
     await dbPut("meta", {key: "seeded", v: 1});
     await loadAll(); sheets.slice().forEach(s => s.close()); tab("home"); toast("Backup imported");
   } catch (err) { showMsg("Import failed", err.message); }
 }
 
 /* =================== START =================== */
-const APP_VERSION = 36;
+const APP_VERSION = 42;
 /* =================== CLOUD SYNC (Firebase: Google sign-in + Firestore) ===================
    Data stays on the phone first (works offline). When signed in, every change is also saved to
    Firestore under users/{your-uid}/... and pulled on other devices. Newest change wins per item. */
@@ -2112,7 +2502,7 @@ function fromCloud(coll, d) {
   return o;
 }
 async function localOf(coll, id) {
-  if (coll === "meta") return id === "bodyweight" ? await dbGet("meta", "bodyweight") : null;
+  if (coll === "meta") return LOG_KEYS.includes(id) ? await dbGet("meta", id) : null;
   return await dbGet(coll, id);
 }
 async function pushDoc(coll, id) {
@@ -2121,7 +2511,7 @@ async function pushDoc(coll, id) {
   const local = await localOf(coll, id);
   const sentU = local ? (local._u || 0) : (tomb ? tomb.at : null);
   if (local) {
-    let data = coll === "meta" ? {entries: local.entries, gone: local.gone || {}, _u: local._u || 0, _s: CLOUD.fs.serverTimestamp()} : await toCloud(coll, local);
+    let data = coll === "meta" ? {entries: local.entries, gone: local.gone || {}, ...(local.cfg ? {cfg: local.cfg} : {}), _u: local._u || 0, _s: CLOUD.fs.serverTimestamp()} : await toCloud(coll, local);
     if (coll === "exercises" && JSON.stringify(data).length > 900000) data.image = null;   // Firestore 1 MB limit
     await CLOUD.fs.setDoc(fbPath(coll, id), data);
   } else if (tomb) await CLOUD.fs.setDoc(fbPath(coll, id), {deleted: true, _u: tomb.at, _s: CLOUD.fs.serverTimestamp()});
@@ -2144,13 +2534,14 @@ function cloudQueue(coll, id) {
 async function applyRemote(coll, id, d) {
   await clearDirty(coll + "/" + id);
   if (coll === "meta") {
-    if (id !== "bodyweight" || d.deleted) return;
+    if (!LOG_KEYS.includes(id) || d.deleted) return;
     // merge instead of replace, so readings from two phones never wipe each other
-    const m = mergeBW(BW, BWGONE, d.entries, d.gone);
-    const same = JSON.stringify(m) === JSON.stringify(mergeBW(d.entries, d.gone, [], {}));
-    BW = m.entries; BWGONE = m.gone;
-    if (same) await rawPut("meta", {key: "bodyweight", entries: BW, gone: BWGONE, _u: d._u});
-    else await saveBW();   // we had readings the cloud didn't: upload the combined list
+    const L = logGet(id), m = mergeBW(L.entries, L.gone, d.entries, d.gone);
+    const cfg = id === "bodyweight" ? null : newerCfg(LOGS[id].cfg, d.cfg); m.cfg = cfg;
+    const same = JSON.stringify({entries: m.entries, gone: m.gone}) === JSON.stringify(mergeBW(d.entries, d.gone, [], {})) && JSON.stringify(cfg || null) === JSON.stringify(d.cfg || null);
+    logSet(id, m);
+    if (same) await rawPut("meta", {key: id, entries: m.entries, gone: m.gone, ...(cfg ? {cfg} : {}), _u: d._u});
+    else await saveLog(id);   // we had readings the cloud didn't: upload the combined list
     return;
   }
   if (d.deleted) {
@@ -2175,7 +2566,7 @@ async function reconcile() {
   for (const coll of [...SYNCED, "meta"]) {
     const snap = await CLOUD.fs.getDocs(CLOUD.fs.collection(CLOUD.db, "users", uid, coll));
     const remote = new Map(); snap.forEach(d => { const x = d.data(); remote.set(d.id, x); maxS = Math.max(maxS, toMs(x._s)); });
-    const localIds = coll === "meta" ? ["bodyweight"] : (await dbAll(coll)).map(x => x.id);
+    const localIds = coll === "meta" ? LOG_KEYS : (await dbAll(coll)).map(x => x.id);
     const tombs = coll === "meta" ? [] : (await dbAll("meta")).filter(m => String(m.key).startsWith("tomb:" + coll + ":")).map(m => [m.key.split(":").slice(2).join(":"), m.at]);
     const ids = new Set([...remote.keys(), ...localIds, ...tombs.map(t => t[0])]);
     for (const id of ids) {
@@ -2239,7 +2630,7 @@ const DONE_KEYS = () => ["seeded", "pack_upper_dec5", PACK2.key, "parts_v1", "no
 async function replaceLocalWithCloud() {
   for (const s of SYNCED) await dbClear(s);
   for (const m of await dbAll("meta")) if (String(m.key).startsWith("tomb:")) await rawDel("meta", m.key);
-  await rawDel("meta", "bodyweight"); BW = []; BWGONE = {};
+  for (const k of LOG_KEYS) { await rawDel("meta", k); logSet(k, {entries: [], gone: {}}); }
   DIRTY = new Set(); await saveDirty();
   await reconcile();
   for (const k of DONE_KEYS()) await rawPut("meta", {key: k, v: 1});   // don't re-add the built-in data on top
@@ -2314,7 +2705,7 @@ async function clearMuscleImages() {
 }
 async function runImports() {
   importErrors = [];
-  for (const [label, fn] of [["Dec 5 upper", importPack], ["muscle parts", migrateParts], ["PDF workouts", importPack2], ["clean up", clearMuscleImages], ["sub-sections", migrateNesting]]) {
+  for (const [label, fn] of [["Dec 5 upper", importPack], ["muscle parts", migrateParts], ["PDF workouts", importPack2], ["clean up", clearMuscleImages], ["sub-sections", migrateNesting], ["optional in place", migrateOptInPlace], ["variations", migrateVariations], ["variation photos", migrateVarPhotos]]) {
     try { await fn(); } catch (err) { importErrors.push(`${label}: ${err.message}`); console.error(err); }
   }
   try { fillBestReps(); } catch (_) {}
