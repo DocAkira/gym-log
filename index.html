@@ -2458,7 +2458,7 @@ async function importData(file) {
 }
 
 /* =================== START =================== */
-const APP_VERSION = 44;
+const APP_VERSION = 45;
 /* =================== CLOUD SYNC (Firebase: Google sign-in + Firestore) ===================
    Data stays on the phone first (works offline). When signed in, every change is also saved to
    Firestore under users/{your-uid}/... and pulled on other devices. Newest change wins per item. */
@@ -2506,16 +2506,31 @@ async function cloudSignOut() { if (CLOUD.auth) await CLOUD.authM.signOut(CLOUD.
 function cloudStop() { CLOUD.unsubs.forEach(f => f()); CLOUD.unsubs = []; }
 // local → cloud form (photos become text; video files stay on the phone)
 const toMs = v => v && typeof v.toMillis === "function" ? v.toMillis() : (typeof v === "number" ? v : 0);
+// Firestore can't store a list directly inside a list (e.g. a template's OR groups [[a,b],[c,d]]):
+// wrap inner lists as {__arr: [...]} going up, unwrap coming down
+function cloudEncode(x, inArr) {
+  if (Array.isArray(x)) { const a = x.map(v => cloudEncode(v, true)); return inArr ? {__arr: a} : a; }
+  if (x && typeof x === "object") { const o = {}; for (const k in x) o[k] = cloudEncode(x[k], false); return o; }
+  return x;
+}
+function cloudDecode(x) {
+  if (Array.isArray(x)) return x.map(cloudDecode);
+  if (x && typeof x === "object" && typeof x.toMillis !== "function") {
+    const ks = Object.keys(x); if (ks.length === 1 && ks[0] === "__arr" && Array.isArray(x.__arr)) return x.__arr.map(cloudDecode);
+    const o = {}; for (const k of ks) o[k] = cloudDecode(x[k]); return o;
+  }
+  return x;
+}
 async function toCloud(coll, obj) {
   const o = {...obj}; delete o._s;
   if (coll === "exercises") {
     o.image = obj.image ? await blobToDataURL(obj.image) : null; o.muscleImage = null;
     o.videos = (obj.videos || []).filter(v => v.type !== "file");
   }
-  const out = JSON.parse(JSON.stringify(o)); out._s = CLOUD.fs.serverTimestamp(); return out;
+  const out = cloudEncode(JSON.parse(JSON.stringify(o))); out._s = CLOUD.fs.serverTimestamp(); return out;
 }
 function fromCloud(coll, d) {
-  const o = {...d}; delete o.deleted; delete o._s;
+  const o = cloudDecode({...d}); delete o.deleted; delete o._s;
   if (coll === "exercises") { o.image = d.image ? dataURLtoBlob(d.image) : null; o.videos = d.videos || []; }
   return o;
 }
@@ -2580,7 +2595,7 @@ function rerenderSoon() {   // refresh the screen after remote changes, but neve
 }
 // full two-way merge: newest version of each item wins
 async function reconcile() {
-  const uid = CLOUD.user.uid; let changed = false, maxS = 0;
+  const uid = CLOUD.user.uid; let changed = false, maxS = 0; const failed = [];
   for (const coll of [...SYNCED, "meta"]) {
     const snap = await CLOUD.fs.getDocs(CLOUD.fs.collection(CLOUD.db, "users", uid, coll));
     const remote = new Map(); snap.forEach(d => { const x = d.data(); remote.set(d.id, x); maxS = Math.max(maxS, toMs(x._s)); });
@@ -2592,12 +2607,13 @@ async function reconcile() {
       const lu = l ? (l._u || 0) : (t ? t[1] : -1), ru = r ? (r._u || 0) : -1;
       if (coll === "meta" && r) { await applyRemote(coll, id, r); changed = true; }
       else if (ru > lu) { await applyRemote(coll, id, r); changed = true; }
-      else if (lu > ru && lu >= 0) await pushDoc(coll, id);
+      else if (lu > ru && lu >= 0) { try { await pushDoc(coll, id); } catch (e) { failed.push([coll + "/" + id, e]); } }
     }
   }
-  // everything is in step now: remember where we are, nothing left to upload
-  DIRTY = new Set(); await saveDirty();
+  // in step now: remember where we are; only uploads that failed stay pending
+  DIRTY = new Set(failed.map(f => f[0])); await saveDirty();
   await rawPut("meta", {key: "cloudMark", uid, s: maxS, full: Date.now()});
+  if (failed.length) throw failed[0][1];
   return changed;
 }
 // cheap sync: download only what changed in the cloud since last time, upload only local changes
@@ -2622,8 +2638,10 @@ async function quickSync() {
       if (coll === "meta" || (r._u || 0) > lu) { await applyRemote(coll, id, r); changed = true; }
     }
   }
-  for (const k of [...await dirtySet()]) { const i = k.indexOf("/"); await pushDoc(k.slice(0, i), k.slice(i + 1)); }
+  let firstErr = null;
+  for (const k of [...await dirtySet()]) { const i = k.indexOf("/"); try { await pushDoc(k.slice(0, i), k.slice(i + 1)); } catch (e) { firstErr = firstErr || e; } }
   await bumpMark(maxS);
+  if (firstErr) throw firstErr;   // the rest went through; show the problem
   return changed;
 }
 async function cloudListen() {
